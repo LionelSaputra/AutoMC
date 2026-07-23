@@ -26,6 +26,9 @@
     <a href="#section-features"  class="nav-item" data-section="features">
       <span class="nav-icon">⚡</span><span class="nav-label">Fitur</span>
     </a>
+    <a href="#section-inventory" class="nav-item" data-section="inventory">
+      <span class="nav-icon">🎒</span><span class="nav-label">Isi Tas (Inventory)</span>
+    </a>
     <a href="#section-config"    class="nav-item" data-section="config">
       <span class="nav-icon">⚙️</span><span class="nav-label">Konfigurasi</span>
     </a>
@@ -241,6 +244,34 @@
           <button type="button" class="btn btn-ghost" onclick="App.loadConfig()">↺ Reset</button>
         </div>
       </form>
+    </div>
+  </section>
+
+
+  <!-- ══════════════ SECTION: INVENTORY ══════════════ -->
+  <section class="section" id="section-inventory">
+    <div class="glass-card">
+      <div class="card-title-row">
+        <h2 class="card-title">🎒 Isi Tas Bot (Inventory)</h2>
+        <button class="btn btn-ghost btn-sm" onclick="App.refreshInventory()">🔄 Segarkan</button>
+      </div>
+      <p class="card-desc">Berikut adalah daftar item yang sedang ada di dalam tas bot. Anda dapat membuang (drop) item dari slot tertentu secara real-time.</p>
+
+      <div class="inventory-table-wrap">
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th>Slot</th>
+              <th>Nama Item (ID)</th>
+              <th>Jumlah Stack</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="inventory-tbody">
+            <tr><td colspan="4" class="table-loading">Bot sedang offline atau tas kosong.</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </section>
 

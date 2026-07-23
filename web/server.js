@@ -83,6 +83,24 @@ app.post('/api/restart', async (req, res) => {
   }
 });
 
+app.post('/api/inventory/drop', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const { slot } = req.body;
+  if (slot === undefined || isNaN(slot)) {
+    return res.status(400).json({ error: 'Invalid or missing slot index' });
+  }
+  try {
+    if (typeof _botController.dropItem === 'function') {
+      await _botController.dropItem(parseInt(slot, 10));
+      res.json({ ok: true });
+    } else {
+      res.status(501).json({ error: 'Drop command not supported by bot' });
+    }
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── API: Config ───────────────────────────────────────────────────────────────
 app.get('/api/config', (req, res) => {
   try {

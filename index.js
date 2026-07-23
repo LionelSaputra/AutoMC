@@ -528,11 +528,30 @@ const dashboardController = {
     }, 1000);
   },
   getStatus: () => {
-    if (!bot) {
-      return { running: false, phase: 'offline' };
+    if (!bot || !bot.inventory) {
+      return { running: bot !== null, phase: bot ? 'connecting' : 'offline' };
     }
     const fullness = inventoryManager ? inventoryManager.getInventoryFullness() : 0;
-    const items = bot.inventory ? bot.inventory.items() : [];
+    const items = bot.inventory.items();
+    
+    // Build slot-by-slot inventory list for UI
+    const itemsList = [];
+    if (bot.inventory && bot.inventory.slots) {
+      for (let slot = 0; slot < bot.inventory.slots.length; slot++) {
+        const item = bot.inventory.slots[slot];
+        if (item) {
+          // Skip armor slots (5-8) and offhand (45) if you want clean main inventory,
+          // but showing everything is generally better or we can show slot type.
+          itemsList.push({
+            slot: slot,
+            name: item.name,
+            count: item.count,
+            displayName: item.displayName || item.name
+          });
+        }
+      }
+    }
+
     return {
       running: true,
       username: bot.username,
@@ -542,9 +561,19 @@ const dashboardController = {
       progress: botProgress,
       inventory: {
         used: items.length,
-        percent: fullness
+        percent: fullness,
+        items: itemsList
       }
     };
+  },
+  dropItem: async (slot) => {
+    if (!bot) throw new Error('Bot is offline');
+    const item = bot.inventory.slots[slot];
+    if (!item) throw new Error('No item in slot ' + slot);
+    
+    // Perform toss stack
+    await bot.tossStack(item);
+    console.log(`[Inventory] Dropped stack of ${item.name} from slot ${slot} via dashboard.`);
   }
 };
 

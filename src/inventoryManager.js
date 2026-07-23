@@ -21,6 +21,7 @@ class InventoryManager {
   getInventoryFullness() {
     // Standard inventory has 36 slots (0-8 hotbar, 9-35 main inv)
     const inventory = this.bot.inventory;
+    if (!inventory) return 0;
     const items = inventory.items();
     const usedSlots = items.length;
     const totalSlots = 36; // main inventory capacity

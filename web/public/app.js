@@ -58,6 +58,7 @@ const App = {
     const titleMap = {
       overview: 'Overview',
       features: 'Fitur Bot',
+      inventory: 'Isi Tas (Inventory)',
       config: 'Konfigurasi Bot',
       pricing: 'Harga Item',
       logs: 'Live Logs'
@@ -216,9 +217,11 @@ const App = {
       const pct = this.botStatus.inventory.percent || 0;
       invVal.innerText = `${pct.toFixed(1)}% (${this.botStatus.inventory.used}/36 Slots)`;
       invBar.style.width = `${pct}%`;
+      this.renderInventory();
     } else {
       invVal.innerText = '--';
       invBar.style.width = '0%';
+      this.renderOfflineInventory();
     }
   },
 
@@ -234,6 +237,7 @@ const App = {
     document.getElementById('progress-bar').style.width = '0%';
     document.getElementById('bot-inv').innerText = '--';
     document.getElementById('inv-bar').style.width = '0%';
+    this.renderOfflineInventory();
   },
 
   // ─── CONFIGURATION MANAGER ─────────────────────────────────────────────────
@@ -549,6 +553,70 @@ const App = {
     this.autoscroll = !this.autoscroll;
     const btn = document.getElementById('btn-autoscroll');
     btn.innerText = `⬇ Auto-scroll: ${this.autoscroll ? 'ON' : 'OFF'}`;
+  },
+
+  renderInventory() {
+    const tbody = document.getElementById('inventory-tbody');
+    if (!tbody) return;
+
+    if (!this.botStatus.running || !this.botStatus.inventory || !this.botStatus.inventory.items || this.botStatus.inventory.items.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" class="table-loading">Tas kosong atau bot tidak memegang item.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = '';
+    this.botStatus.inventory.items.forEach(item => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="font-family: var(--font-mono); font-weight: bold; color: var(--accent);">${item.slot}</td>
+        <td style="font-weight: 600;">${item.displayName} <span style="font-size: 0.8rem; color: #888; font-family: var(--font-mono);">(${item.name})</span></td>
+        <td><span class="badge" style="background: rgba(46, 204, 113, 0.2); color: var(--accent); padding: 2px 8px; border-radius: 4px; font-weight: bold;">${item.count}</span></td>
+        <td>
+          <button class="btn btn-sm btn-del" onclick="App.dropItem(${item.slot})" style="background: rgba(231, 76, 60, 0.2); color: var(--danger); border: 1px solid rgba(231, 76, 60, 0.4); padding: 4px 8px; font-size: 0.85rem;" title="Buang stack item ini">🗑 Drop Stack</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  },
+
+  renderOfflineInventory() {
+    const tbody = document.getElementById('inventory-tbody');
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="4" class="table-loading">Bot sedang offline.</td></tr>`;
+    }
+  },
+
+  async refreshInventory() {
+    this.showToast('Menyegarkan inventori...', 'info');
+    try {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+      this.botStatus = data;
+      this.renderStatus();
+    } catch (e) {
+      this.showToast('Gagal menyegarkan status inventori', 'error');
+    }
+  },
+
+  async dropItem(slot) {
+    if (!confirm(`Apakah Anda yakin ingin membuang item pada slot ${slot}?`)) return;
+    this.showToast(`Membuang item di slot ${slot}...`, 'info');
+    try {
+      const res = await fetch('/api/inventory/drop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slot })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        this.showToast(`Berhasil membuang item slot ${slot}`, 'success');
+        this.refreshInventory();
+      } else {
+        this.showToast(`Gagal membuang item: ${data.error}`, 'error');
+      }
+    } catch (e) {
+      this.showToast('Koneksi server gagal', 'error');
+    }
   }
 };
 
