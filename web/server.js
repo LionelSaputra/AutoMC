@@ -160,7 +160,13 @@ app.post('/api/config', (req, res) => {
     const body = req.body;
     if (!body || typeof body !== 'object') return res.status(400).json({ error: 'Invalid body' });
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(body, null, 2), 'utf8');
-    appendLog(`[Web] Config saved via dashboard.`);
+    
+    // Dynamically update the in-memory config object inside index.js
+    if (_botController && typeof _botController.updateConfig === 'function') {
+      _botController.updateConfig(body);
+    }
+    
+    appendLog(`[Web] Config saved and dynamically loaded in memory.`);
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });

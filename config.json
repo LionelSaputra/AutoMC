@@ -59,7 +59,15 @@
     "miningDelayMs": 150,
     "randomMiningDelay": true,
     "minMiningDelayMs": 120,
-    "maxMiningDelayMs": 320
+    "maxMiningDelayMs": 320,
+    "autoBreak": false,
+    "autoCollect": false,
+    "autoEat": true,
+    "autoCombat": true,
+    "autoSell": false,
+    "autoCraft": false,
+    "autoPlace": false,
+    "autoSmelt": false
   },
   "pricing": {
     "dirt": {

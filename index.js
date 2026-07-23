@@ -617,6 +617,15 @@ const dashboardController = {
     if (!bot) throw new Error('Bot is offline');
     bot.chat('/is');
     console.log(`[Web Action] Forced teleport back to island (/is)`);
+  },
+  updateConfig: (newConfig) => {
+    // Mutate the keys of the existing global config object so that all modules
+    // holding its reference (like Miner, InventoryManager, etc.) see updates instantly.
+    for (const key in config) {
+      delete config[key];
+    }
+    Object.assign(config, newConfig);
+    console.log('[System] Config in memory dynamically updated. Toggles applied instantly!');
   }
 };
 
