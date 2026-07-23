@@ -136,7 +136,7 @@ app.get(/.*/, (req, res) => {
 });
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
-function start(port = 3000) {
+function start(port = process.env.PORT || 3000) {
   app.listen(port, () => {
     console.log(`[Web] Dashboard running at http://localhost:${port}`);
   });

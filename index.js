@@ -87,6 +87,14 @@ try {
   process.exit(1);
 }
 
+// Allow Railway/cloud environment variables to override sensitive config values
+if (process.env.BOT_HOST)        config.server.host       = process.env.BOT_HOST;
+if (process.env.BOT_PORT)        config.server.port       = parseInt(process.env.BOT_PORT, 10);
+if (process.env.BOT_USERNAME)    config.server.username   = process.env.BOT_USERNAME;
+if (process.env.BOT_OWNER)       config.server.ownerUsername = process.env.BOT_OWNER;
+if (process.env.BOT_PASSWORD)    config.authSystem.password = process.env.BOT_PASSWORD;
+if (process.env.WEB_PORT)        process.env.PORT         = process.env.WEB_PORT;
+
 let bot = null;
 let miner = null;
 let mobCombat = null;
