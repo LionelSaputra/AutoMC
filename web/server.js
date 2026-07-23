@@ -44,7 +44,11 @@ function init(controller) {
 
 const app = express();
 app.use(express.json());
-app.use(express.static(PUBLIC_DIR));
+app.use(express.static(PUBLIC_DIR, {
+  setHeaders: (res, filePath) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  }
+}));
 
 // ── API: Status ───────────────────────────────────────────────────────────────
 app.get('/api/status', (req, res) => {
