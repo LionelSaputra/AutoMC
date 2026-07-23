@@ -47,9 +47,37 @@ const configPath = path.join(__dirname, 'config.json');
 const configExamplePath = path.join(__dirname, 'config.example.json');
 let config;
 
-if (!fs.existsSync(configPath) && fs.existsSync(configExamplePath)) {
-  console.log('[System] config.json not found, copying template from config.example.json...');
-  fs.copyFileSync(configExamplePath, configPath);
+if (!fs.existsSync(configPath)) {
+  if (fs.existsSync(configExamplePath)) {
+    console.log('[System] config.json not found, copying template from config.example.json...');
+    fs.copyFileSync(configExamplePath, configPath);
+  } else {
+    console.log('[System] config.json and config.example.json not found. Creating default configuration...');
+    const defaultTemplate = {
+      server: { host: "alwination.id", port: 25565, username: "YourMinecraftUsername", ownerUsername: "YourUsername", auth: "offline", version: false },
+      authSystem: { autoLogin: true, autoRegister: false, password: "YOUR_SUPER_SECRET_PASSWORD", loginCommand: "/login {password}", registerCommand: "/register {password}" },
+      subserver: { autoJoin: true, joinCommand: "/oneblock", delayAfterLoginMs: 3000 },
+      island: { autoCreate: true, createCommand: "/is", guiSlot: 15, maxRadius: 1, guiKeywords: ["slimefun", "slime_ball", "slime", "oneblock", "normal", "create", "buat", "pulau"] },
+      oneblock: { x: 0, y: 60, z: 0 },
+      chest: { enabled: true, x: 1, y: 60, z: 0 },
+      sellCommands: ["/sellitem all", "/sell all", "/sellall"],
+      strategy: { mode: "HYBRID", farmMode: "ONEBLOCK", inventoryFullnessThresholdPercent: 80, reconnectDelayMs: 10000, miningDelayMs: 150, randomMiningDelay: true, minMiningDelayMs: 120, maxMiningDelayMs: 320 },
+      pricing: {
+        dirt: { rawSellPrice: 0, type: "KEEP" },
+        cobblestone: { rawSellPrice: 0, type: "KEEP" },
+        stone: { rawSellPrice: 0.1, type: "COMMODITY" },
+        coal: { rawSellPrice: 0.01, type: "COMMODITY" },
+        iron_ingot: { rawSellPrice: 1.0, type: "KEEP" },
+        gold_ingot: { rawSellPrice: 2.0, type: "KEEP" },
+        diamond: { rawSellPrice: 10.0, type: "COMMODITY" },
+        emerald: { rawSellPrice: 20.0, type: "COMMODITY" }
+      },
+      craftingRecipes: {
+        stone_bricks: { input: "stone", inputCount: 1, outputCount: 1, processedSellPrice: 4.5 }
+      }
+    };
+    fs.writeFileSync(configPath, JSON.stringify(defaultTemplate, null, 2), 'utf8');
+  }
 }
 
 try {
