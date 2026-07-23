@@ -581,17 +581,8 @@ const dashboardController = {
       } catch (e) {}
     }
 
-    return new Promise((resolve, reject) => {
-      bot.tossStack(item, (err) => {
-        if (err) {
-          console.error(`[Inventory Error] Failed to drop slot ${slot}:`, err.message);
-          reject(err);
-        } else {
-          console.log(`[Inventory] Dropped stack of ${item.name} from slot ${slot} via dashboard.`);
-          resolve();
-        }
-      });
-    });
+    await bot.tossStack(item);
+    console.log(`[Inventory] Dropped stack of ${item.name} from slot ${slot} via dashboard.`);
   },
   detectCoordinates: async () => {
     if (!bot) throw new Error('Bot is offline');
