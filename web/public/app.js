@@ -651,7 +651,6 @@ const App = {
   },
 
   async dropItem(slot) {
-    if (!confirm(`Apakah Anda yakin ingin membuang item pada slot ${slot}?`)) return;
     this.showToast(`Membuang item di slot ${slot}...`, 'info');
     try {
       const res = await fetch('/api/inventory/drop', {

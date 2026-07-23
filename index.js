@@ -573,9 +573,25 @@ const dashboardController = {
     const item = bot.inventory.slots[slot];
     if (!item) throw new Error('No item in slot ' + slot);
     
-    // Perform toss stack
-    await bot.tossStack(item);
-    console.log(`[Inventory] Dropped stack of ${item.name} from slot ${slot} via dashboard.`);
+    // Close any open GUI windows first to return inventory to normal state
+    if (bot.currentWindow) {
+      try {
+        bot.closeWindow(bot.currentWindow);
+        await new Promise(resolve => setTimeout(resolve, 300));
+      } catch (e) {}
+    }
+
+    return new Promise((resolve, reject) => {
+      bot.tossStack(item, (err) => {
+        if (err) {
+          console.error(`[Inventory Error] Failed to drop slot ${slot}:`, err.message);
+          reject(err);
+        } else {
+          console.log(`[Inventory] Dropped stack of ${item.name} from slot ${slot} via dashboard.`);
+          resolve();
+        }
+      });
+    });
   },
   detectCoordinates: async () => {
     if (!bot) throw new Error('Bot is offline');
