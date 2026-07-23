@@ -101,6 +101,20 @@ app.post('/api/inventory/drop', async (req, res) => {
   }
 });
 
+app.get('/api/detect-coordinates', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  try {
+    if (typeof _botController.detectCoordinates === 'function') {
+      const coords = await _botController.detectCoordinates();
+      res.json(coords);
+    } else {
+      res.status(501).json({ error: 'Coordinate detection not supported by bot' });
+    }
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── API: Config ───────────────────────────────────────────────────────────────
 app.get('/api/config', (req, res) => {
   try {

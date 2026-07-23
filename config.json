@@ -41,7 +41,7 @@
     "z": 0
   },
   "chest": {
-    "enabled": true,
+    "enabled": false,
     "x": 1,
     "y": 60,
     "z": 0
@@ -57,71 +57,251 @@
     "inventoryFullnessThresholdPercent": 80,
     "reconnectDelayMs": 10000,
     "miningDelayMs": 150,
-    "randomMiningDelay": true,
+    "randomMiningDelay": false,
     "minMiningDelayMs": 120,
     "maxMiningDelayMs": 320
   },
   "pricing": {
-    "dirt": { "rawSellPrice": 0, "type": "KEEP" },
-    "cobblestone": { "rawSellPrice": 0, "type": "KEEP" },
-    "stone": { "rawSellPrice": 0.1, "type": "COMMODITY" },
-    "andesite": { "rawSellPrice": 0, "type": "KEEP" },
-    "diorite": { "rawSellPrice": 0, "type": "KEEP" },
-    "granite": { "rawSellPrice": 0, "type": "KEEP" },
-    "gravel": { "rawSellPrice": 0, "type": "KEEP" },
-    "sand": { "rawSellPrice": 0, "type": "KEEP" },
-    "netherrack": { "rawSellPrice": 0, "type": "KEEP" },
-    "sandstone": { "rawSellPrice": 0, "type": "KEEP" },
-    "clay": { "rawSellPrice": 0, "type": "KEEP" },
-    "oak_log": { "rawSellPrice": 0, "type": "KEEP" },
-    "spruce_log": { "rawSellPrice": 0, "type": "KEEP" },
-    "birch_log": { "rawSellPrice": 0, "type": "KEEP" },
-    "jungle_log": { "rawSellPrice": 0, "type": "KEEP" },
-    "acacia_log": { "rawSellPrice": 0, "type": "KEEP" },
-    "dark_oak_log": { "rawSellPrice": 0, "type": "KEEP" },
-    "oak_planks": { "rawSellPrice": 0, "type": "KEEP" },
-    "spruce_planks": { "rawSellPrice": 0, "type": "KEEP" },
-    "birch_planks": { "rawSellPrice": 0, "type": "KEEP" },
-    "coal": { "rawSellPrice": 0.01, "type": "COMMODITY" },
-    "flint": { "rawSellPrice": 0, "type": "KEEP" },
-    "bone": { "rawSellPrice": 0, "type": "KEEP" },
-    "string": { "rawSellPrice": 0, "type": "KEEP" },
-    "rotten_flesh": { "rawSellPrice": 0, "type": "KEEP" },
-    "gunpowder": { "rawSellPrice": 0, "type": "KEEP" },
-    "spider_eye": { "rawSellPrice": 0, "type": "KEEP" },
-    "slime_ball": { "rawSellPrice": 0, "type": "KEEP" },
-    "wheat": { "rawSellPrice": 0, "type": "KEEP" },
-    "melon_slice": { "rawSellPrice": 0, "type": "KEEP" },
-    "pumpkin": { "rawSellPrice": 0, "type": "KEEP" },
-    "sugar_cane": { "rawSellPrice": 0, "type": "KEEP" },
-    "leather": { "rawSellPrice": 0.2, "type": "COMMODITY" },
-    "feather": { "rawSellPrice": 0.1, "type": "COMMODITY" },
-    "egg": { "rawSellPrice": 0, "type": "KEEP" },
-    "porkchop": { "rawSellPrice": 0.05, "type": "COMMODITY" },
-    "chicken": { "rawSellPrice": 0.1, "type": "COMMODITY" },
-    "mutton": { "rawSellPrice": 0.15, "type": "COMMODITY" },
-    "beef": { "rawSellPrice": 0.2, "type": "COMMODITY" },
-    "iron_ore": { "rawSellPrice": 0, "type": "KEEP" },
-    "raw_iron": { "rawSellPrice": 0, "type": "KEEP" },
-    "iron_ingot": { "rawSellPrice": 1.0, "type": "KEEP" },
-    "copper_ingot": { "rawSellPrice": 0.5, "type": "COMMODITY" },
-    "gold_ore": { "rawSellPrice": 0, "type": "KEEP" },
-    "raw_gold": { "rawSellPrice": 0, "type": "KEEP" },
-    "gold_ingot": { "rawSellPrice": 2.0, "type": "KEEP" },
-    "lapis_lazuli": { "rawSellPrice": 0.01, "type": "COMMODITY" },
-    "redstone": { "rawSellPrice": 0.01, "type": "COMMODITY" },
-    "diamond": { "rawSellPrice": 10.0, "type": "COMMODITY" },
-    "emerald": { "rawSellPrice": 20.0, "type": "COMMODITY" },
-    "quartz": { "rawSellPrice": 0.1, "type": "COMMODITY" },
-    "ancient_debris": { "rawSellPrice": 0, "type": "KEEP" },
-    "netherite_scrap": { "rawSellPrice": 30.0, "type": "COMMODITY" },
-    "netherite_ingot": { "rawSellPrice": 0, "type": "KEEP" },
-    "blaze_rod": { "rawSellPrice": 0, "type": "KEEP" },
-    "ender_pearl": { "rawSellPrice": 0, "type": "KEEP" },
-    "nether_star": { "rawSellPrice": 0, "type": "KEEP" },
-    "totem_of_undying": { "rawSellPrice": 0, "type": "KEEP" },
-    "enchanted_book": { "rawSellPrice": 0, "type": "KEEP" },
-    "experience_bottle": { "rawSellPrice": 0, "type": "KEEP" }
+    "dirt": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "cobblestone": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "stone": {
+      "rawSellPrice": 0.1,
+      "type": "COMMODITY"
+    },
+    "andesite": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "diorite": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "granite": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "gravel": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "sand": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "netherrack": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "sandstone": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "clay": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "oak_log": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "spruce_log": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "birch_log": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "jungle_log": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "acacia_log": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "dark_oak_log": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "oak_planks": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "spruce_planks": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "birch_planks": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "coal": {
+      "rawSellPrice": 0.01,
+      "type": "COMMODITY"
+    },
+    "flint": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "bone": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "string": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "rotten_flesh": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "gunpowder": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "spider_eye": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "slime_ball": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "wheat": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "melon_slice": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "pumpkin": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "sugar_cane": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "leather": {
+      "rawSellPrice": 0.2,
+      "type": "COMMODITY"
+    },
+    "feather": {
+      "rawSellPrice": 0.1,
+      "type": "COMMODITY"
+    },
+    "egg": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "porkchop": {
+      "rawSellPrice": 0.05,
+      "type": "COMMODITY"
+    },
+    "chicken": {
+      "rawSellPrice": 0.1,
+      "type": "COMMODITY"
+    },
+    "mutton": {
+      "rawSellPrice": 0.15,
+      "type": "COMMODITY"
+    },
+    "beef": {
+      "rawSellPrice": 0.2,
+      "type": "COMMODITY"
+    },
+    "iron_ore": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "raw_iron": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "iron_ingot": {
+      "rawSellPrice": 1,
+      "type": "KEEP"
+    },
+    "copper_ingot": {
+      "rawSellPrice": 0.5,
+      "type": "COMMODITY"
+    },
+    "gold_ore": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "raw_gold": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "gold_ingot": {
+      "rawSellPrice": 2,
+      "type": "KEEP"
+    },
+    "lapis_lazuli": {
+      "rawSellPrice": 0.01,
+      "type": "COMMODITY"
+    },
+    "redstone": {
+      "rawSellPrice": 0.01,
+      "type": "COMMODITY"
+    },
+    "diamond": {
+      "rawSellPrice": 10,
+      "type": "COMMODITY"
+    },
+    "emerald": {
+      "rawSellPrice": 20,
+      "type": "COMMODITY"
+    },
+    "quartz": {
+      "rawSellPrice": 0.1,
+      "type": "COMMODITY"
+    },
+    "ancient_debris": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "netherite_scrap": {
+      "rawSellPrice": 30,
+      "type": "COMMODITY"
+    },
+    "netherite_ingot": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "blaze_rod": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "ender_pearl": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "nether_star": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "totem_of_undying": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "enchanted_book": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    },
+    "experience_bottle": {
+      "rawSellPrice": 0,
+      "type": "KEEP"
+    }
   },
   "craftingRecipes": {
     "stone_bricks": {

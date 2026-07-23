@@ -302,6 +302,30 @@ const App = {
     await this.restartBot();
   },
 
+  async autoDetectCoordinates() {
+    this.showToast('Mendeteksi koordinat pulau dari bot...', 'info');
+    try {
+      const res = await fetch('/api/detect-coordinates');
+      const data = await res.json();
+      
+      if (data.oneblock) {
+        document.getElementById('cfg-ob-x').value = data.oneblock.x;
+        document.getElementById('cfg-ob-y').value = data.oneblock.y;
+        document.getElementById('cfg-ob-z').value = data.oneblock.z;
+      }
+      
+      if (data.chest) {
+        document.getElementById('cfg-chest-x').value = data.chest.x;
+        document.getElementById('cfg-chest-y').value = data.chest.y;
+        document.getElementById('cfg-chest-z').value = data.chest.z;
+      }
+      
+      this.showToast('Koordinat berhasil dideteksi dan dimasukkan ke form!', 'success');
+    } catch (e) {
+      this.showToast('Gagal mendeteksi: pastikan bot sedang online di pulau', 'error');
+    }
+  },
+
   async postConfig() {
     try {
       const res = await fetch('/api/config', {

@@ -574,6 +574,37 @@ const dashboardController = {
     // Perform toss stack
     await bot.tossStack(item);
     console.log(`[Inventory] Dropped stack of ${item.name} from slot ${slot} via dashboard.`);
+  },
+  detectCoordinates: async () => {
+    if (!bot) throw new Error('Bot is offline');
+    
+    // 1. Detect OneBlock Pos mathematically
+    let oneblock = { x: 0, y: 99, z: 0 };
+    if (islandAutomator) {
+      const pos = islandAutomator.autoDetectOneBlock();
+      if (pos) {
+        oneblock = { x: pos.x, y: pos.y, z: pos.z };
+      }
+    }
+    
+    // 2. Scan for chest blocks within 8 blocks of bot
+    let chest = { x: 0, y: 0, z: 0 };
+    if (bot.findBlock) {
+      const chestBlock = bot.findBlock({
+        matching: (block) => ['chest', 'trapped_chest', 'barrel', 'shulker_box'].includes(block.name),
+        maxDistance: 8
+      });
+      if (chestBlock && chestBlock.position) {
+        chest = {
+          x: chestBlock.position.x,
+          y: chestBlock.position.y,
+          z: chestBlock.position.z
+        };
+      }
+    }
+    
+    console.log(`[Web API] Coordinates auto-detected. OneBlock: (${oneblock.x}, ${oneblock.y}, ${oneblock.z}), Chest: (${chest.x}, ${chest.y}, ${chest.z})`);
+    return { oneblock, chest };
   }
 };
 
