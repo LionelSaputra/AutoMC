@@ -44,7 +44,13 @@ console.error = (...args) => {
 
 // Load configuration
 const configPath = path.join(__dirname, 'config.json');
+const configExamplePath = path.join(__dirname, 'config.example.json');
 let config;
+
+if (!fs.existsSync(configPath) && fs.existsSync(configExamplePath)) {
+  console.log('[System] config.json not found, copying template from config.example.json...');
+  fs.copyFileSync(configExamplePath, configPath);
+}
 
 try {
   config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
