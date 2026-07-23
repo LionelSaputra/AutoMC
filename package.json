@@ -1,0 +1,23 @@
+{
+  "name": "mineflayer-oneblock-profit",
+  "version": "1.0.0",
+  "description": "Mineflayer bot with Economic Profit Optimization Algorithm for Minecraft OneBlock servers",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "mineflayer": "^4.20.1",
+    "vec3": "^0.1.10"
+  },
+  "keywords": [
+    "mineflayer",
+    "minecraft",
+    "bot",
+    "oneblock",
+    "profit-optimization"
+  ],
+  "author": "",
+  "license": "ISC"
+}

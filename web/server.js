@@ -1,0 +1,145 @@
+/**
+ * MC Bot Web Dashboard - Express API Server
+ * Provides REST API + SSE log streaming for the web dashboard.
+ */
+
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+
+const CONFIG_PATH = path.join(__dirname, '..', 'config.json');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// Circular log buffer (last 500 lines)
+const LOG_BUFFER_MAX = 500;
+const logBuffer = [];
+
+// SSE clients
+let sseClients = [];
+
+// Bot controller reference (set from index.js via init())
+let _botController = null;
+
+/**
+ * Append a log entry to the buffer and push to all SSE clients.
+ */
+function appendLog(text) {
+  const entry = { ts: Date.now(), text };
+  logBuffer.push(entry);
+  if (logBuffer.length > LOG_BUFFER_MAX) logBuffer.shift();
+  for (const client of sseClients) {
+    try { client.res.write(`data: ${JSON.stringify(entry)}\n\n`); } catch (_) {}
+  }
+}
+
+/**
+ * Call this from index.js to wire up the bot controller.
+ * @param {object} controller - { start, stop, restart, getStatus }
+ */
+function init(controller) {
+  _botController = controller;
+}
+
+// ─── Express App ─────────────────────────────────────────────────────────────
+
+const app = express();
+app.use(express.json());
+app.use(express.static(PUBLIC_DIR));
+
+// ── API: Status ───────────────────────────────────────────────────────────────
+app.get('/api/status', (req, res) => {
+  const status = _botController ? _botController.getStatus() : { running: false, phase: 'offline' };
+  res.json(status);
+});
+
+// ── API: Bot Control ──────────────────────────────────────────────────────────
+app.post('/api/start', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  try {
+    await _botController.start();
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/stop', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  try {
+    await _botController.stop();
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/restart', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  try {
+    await _botController.restart();
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── API: Config ───────────────────────────────────────────────────────────────
+app.get('/api/config', (req, res) => {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+    res.json(cfg);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/config', (req, res) => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== 'object') return res.status(400).json({ error: 'Invalid body' });
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify(body, null, 2), 'utf8');
+    appendLog(`[Web] Config saved via dashboard.`);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── API: Live Logs (SSE) ──────────────────────────────────────────────────────
+app.get('/api/logs', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+
+  // Send buffered logs immediately
+  for (const entry of logBuffer) {
+    res.write(`data: ${JSON.stringify(entry)}\n\n`);
+  }
+
+  const client = { id: Date.now(), res };
+  sseClients.push(client);
+
+  req.on('close', () => {
+    sseClients = sseClients.filter(c => c.id !== client.id);
+  });
+});
+
+// ── API: Log history ──────────────────────────────────────────────────────────
+app.get('/api/logs/history', (req, res) => {
+  res.json(logBuffer);
+});
+
+// ── Fallback: serve SPA ───────────────────────────────────────────────────────
+app.get(/.*/, (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+// ─── Start Server ─────────────────────────────────────────────────────────────
+function start(port = 3000) {
+  app.listen(port, () => {
+    console.log(`[Web] Dashboard running at http://localhost:${port}`);
+  });
+}
+
+module.exports = { init, appendLog, start };

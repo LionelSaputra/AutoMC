@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MC Bot Dashboard</title>
+  <meta name="description" content="Dashboard web untuk mengelola bot Minecraft OneBlock secara real-time." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ════════════════════ SIDEBAR ════════════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">⛏</div>
+    <span class="logo-text">MC<strong>Bot</strong></span>
+  </div>
+
+  <nav class="sidebar-nav">
+    <a href="#section-overview"  class="nav-item active" data-section="overview">
+      <span class="nav-icon">📊</span><span class="nav-label">Overview</span>
+    </a>
+    <a href="#section-features"  class="nav-item" data-section="features">
+      <span class="nav-icon">⚡</span><span class="nav-label">Fitur</span>
+    </a>
+    <a href="#section-config"    class="nav-item" data-section="config">
+      <span class="nav-icon">⚙️</span><span class="nav-label">Konfigurasi</span>
+    </a>
+    <a href="#section-pricing"   class="nav-item" data-section="pricing">
+      <span class="nav-icon">💰</span><span class="nav-label">Harga Item</span>
+    </a>
+    <a href="#section-logs"      class="nav-item" data-section="logs">
+      <span class="nav-icon">📋</span><span class="nav-label">Live Logs</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="bot-badge" id="sidebar-status-badge">
+      <span class="badge-dot" id="sidebar-dot"></span>
+      <span id="sidebar-status-text">Offline</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ════════════════════ MAIN ════════════════════ -->
+<main class="main-content">
+
+  <!-- ── TOPBAR ──────────────────────────────── -->
+  <header class="topbar">
+    <button class="menu-btn" id="menu-btn" aria-label="Toggle menu">☰</button>
+    <h1 class="page-title" id="page-title">Overview</h1>
+    <div class="topbar-right">
+      <div class="conn-indicator" id="conn-indicator" title="Koneksi ke server">
+        <span class="conn-dot" id="conn-dot"></span>
+        <span id="conn-text">Menghubungkan...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══════════════ SECTION: OVERVIEW ══════════════ -->
+  <section class="section active" id="section-overview">
+
+    <!-- Status Cards -->
+    <div class="cards-grid">
+      <div class="card card-status" id="card-bot-status">
+        <div class="card-label">Status Bot</div>
+        <div class="card-value" id="bot-phase">--</div>
+        <div class="card-sub" id="bot-username">--</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Health</div>
+        <div class="card-value" id="bot-health">--</div>
+        <div class="health-bar-wrap"><div class="health-bar" id="health-bar"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Progress OneBlock</div>
+        <div class="card-value" id="bot-progress">--</div>
+        <div class="health-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Inventory</div>
+        <div class="card-value" id="bot-inv">--</div>
+        <div class="health-bar-wrap"><div class="inv-bar" id="inv-bar"></div></div>
+      </div>
+    </div>
+
+    <!-- Bot Controls -->
+    <div class="glass-card control-card">
+      <h2 class="card-title">🎮 Kontrol Bot</h2>
+      <div class="control-buttons">
+        <button class="btn btn-start" id="btn-start" onclick="App.startBot()">
+          <span class="btn-icon">▶</span> Start Bot
+        </button>
+        <button class="btn btn-stop" id="btn-stop" onclick="App.stopBot()">
+          <span class="btn-icon">⏹</span> Stop Bot
+        </button>
+        <button class="btn btn-restart" id="btn-restart" onclick="App.restartBot()">
+          <span class="btn-icon">↺</span> Restart
+        </button>
+      </div>
+      <div class="last-action" id="last-action">--</div>
+    </div>
+
+    <!-- Recent Logs Preview -->
+    <div class="glass-card">
+      <div class="card-title-row">
+        <h2 class="card-title">📋 Log Terbaru</h2>
+        <a class="link-btn" data-section="logs" href="#section-logs" onclick="App.switchSection('logs')">Lihat Semua →</a>
+      </div>
+      <div class="log-preview" id="log-preview"></div>
+    </div>
+
+  </section>
+
+  <!-- ══════════════ SECTION: FEATURES ══════════════ -->
+  <section class="section" id="section-features">
+    <div class="glass-card">
+      <h2 class="card-title">⚡ Toggle Fitur</h2>
+      <p class="card-desc">Aktifkan atau nonaktifkan fitur bot. Perubahan akan disimpan otomatis ke <code>config.json</code>. Restart bot agar berlaku.</p>
+
+      <div class="features-grid" id="features-grid">
+        <!-- Diisi oleh app.js -->
+        <div class="loading-placeholder">Memuat konfigurasi...</div>
+      </div>
+
+      <div class="feature-actions">
+        <button class="btn btn-primary" onclick="App.saveFeatures()">💾 Simpan Fitur</button>
+        <button class="btn btn-restart" onclick="App.saveAndRestart()">💾 Simpan & Restart Bot</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ SECTION: CONFIG ══════════════ -->
+  <section class="section" id="section-config">
+    <div class="glass-card">
+      <h2 class="card-title">⚙️ Konfigurasi Bot</h2>
+      <p class="card-desc">Edit pengaturan server dan strategi. Klik <strong>Simpan</strong> untuk menulis ulang <code>config.json</code>.</p>
+
+      <form id="config-form" onsubmit="return false;">
+
+        <div class="form-group-title">🌐 Server</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cfg-host">Host Server</label>
+            <input type="text" id="cfg-host" placeholder="alwination.id" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-port">Port</label>
+            <input type="number" id="cfg-port" placeholder="25565" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cfg-username">Username Bot</label>
+            <input type="text" id="cfg-username" placeholder="BotName" />
+          </div>
+          <div class="form-group">
+            <label for="cfg-owner">Username Owner</label>
+            <input type="text" id="cfg-owner" placeholder="OwnerName" />
+          </div>
+        </div>
+
+        <div class="form-group-title">🔐 Autentikasi</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cfg-password">Password Login</label>
+            <input type="password" id="cfg-password" placeholder="••••••••" />
+          </div>
+          <div class="form-group">
+            <label for="cfg-login-cmd">Command Login</label>
+            <input type="text" id="cfg-login-cmd" placeholder="/login {password}" />
+          </div>
+        </div>
+
+        <div class="form-group-title">⛏ Strategi Mining</div>
+        <div class="form-row">
+          <div class="form-group form-group-sm">
+            <label for="cfg-inv-threshold">Inventory Threshold (%)</label>
+            <input type="number" id="cfg-inv-threshold" min="50" max="100" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-min-delay">Min Delay (ms)</label>
+            <input type="number" id="cfg-min-delay" min="50" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-max-delay">Max Delay (ms)</label>
+            <input type="number" id="cfg-max-delay" min="50" />
+          </div>
+        </div>
+
+        <div class="form-group-title">📍 Koordinat OneBlock</div>
+        <div class="form-row">
+          <div class="form-group form-group-sm">
+            <label for="cfg-ob-x">X</label>
+            <input type="number" id="cfg-ob-x" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-ob-y">Y</label>
+            <input type="number" id="cfg-ob-y" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-ob-z">Z</label>
+            <input type="number" id="cfg-ob-z" />
+          </div>
+        </div>
+
+        <div class="form-group-title">📦 Koordinat Chest</div>
+        <div class="form-row">
+          <div class="form-group form-group-sm">
+            <label for="cfg-chest-x">X</label>
+            <input type="number" id="cfg-chest-x" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-chest-y">Y</label>
+            <input type="number" id="cfg-chest-y" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-chest-z">Z</label>
+            <input type="number" id="cfg-chest-z" />
+          </div>
+        </div>
+
+        <div class="form-group-title">🎮 Subserver</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cfg-join-cmd">Command Join Subserver</label>
+            <input type="text" id="cfg-join-cmd" placeholder="/oneblock" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-join-delay">Delay Setelah Login (ms)</label>
+            <input type="number" id="cfg-join-delay" min="0" />
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" onclick="App.saveConfig()">💾 Simpan Config</button>
+          <button type="button" class="btn btn-restart" onclick="App.saveConfigAndRestart()">💾 Simpan & Restart Bot</button>
+          <button type="button" class="btn btn-ghost" onclick="App.loadConfig()">↺ Reset</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ══════════════ SECTION: PRICING ══════════════ -->
+  <section class="section" id="section-pricing">
+    <div class="glass-card">
+      <div class="card-title-row">
+        <h2 class="card-title">💰 Daftar Harga Item</h2>
+        <div class="pricing-filters">
+          <select id="pricing-filter-type" onchange="App.filterPricing()" class="select-input">
+            <option value="ALL">Semua Tipe</option>
+            <option value="COMMODITY">COMMODITY</option>
+            <option value="KEEP">KEEP</option>
+            <option value="RARE">RARE</option>
+          </select>
+          <input type="text" id="pricing-search" placeholder="Cari item..." class="search-input" oninput="App.filterPricing()" />
+        </div>
+      </div>
+      <p class="card-desc">Edit harga jual dan tipe penyimpanan item. <strong>COMMODITY</strong> = dijual, <strong>KEEP</strong> = disimpan, <strong>RARE</strong> = disimpan & prioritas.</p>
+
+      <div class="pricing-table-wrap">
+        <table class="pricing-table" id="pricing-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Harga Jual</th>
+              <th>Tipe</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="pricing-tbody">
+            <tr><td colspan="4" class="table-loading">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="App.savePricing()">💾 Simpan Harga</button>
+        <button class="btn btn-ghost" onclick="App.addPricingItem()">+ Tambah Item</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ SECTION: LOGS ══════════════ -->
+  <section class="section" id="section-logs">
+    <div class="glass-card logs-card">
+      <div class="card-title-row">
+        <h2 class="card-title">📋 Live Logs</h2>
+        <div class="log-controls">
+          <select id="log-filter" onchange="App.filterLogs()" class="select-input select-sm">
+            <option value="ALL">Semua</option>
+            <option value="Miner">Miner</option>
+            <option value="Inventory">Inventory</option>
+            <option value="Combat">Combat</option>
+            <option value="System">System</option>
+            <option value="Web">Web</option>
+            <option value="Island">Island</option>
+            <option value="Auto-Smelt">Auto-Smelt</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="App.clearLogs()">🗑 Clear</button>
+          <button class="btn btn-ghost btn-sm" id="btn-autoscroll" onclick="App.toggleAutoscroll()">⬇ Auto-scroll: ON</button>
+        </div>
+      </div>
+      <div class="log-terminal" id="log-terminal">
+        <div class="log-line log-sys">Menunggu log...</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ════════════════════ TOAST ════════════════════ -->
+<div class="toast-container" id="toast-container"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
