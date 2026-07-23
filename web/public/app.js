@@ -354,12 +354,21 @@ const App = {
       { key: 'authSystem.autoLogin', name: 'Auto Login', desc: 'Melakukan registrasi/login otomatis saat bot terhubung.' },
       { key: 'subserver.autoJoin', name: 'Auto Join Subserver', desc: 'Otomatis mengirim command subserver selector (/oneblock).' },
       { key: 'chest.enabled', name: 'Auto Chest Storage', desc: 'Memasukkan item ke dalam chest saat tas penuh.' },
-      { key: 'strategy.randomMiningDelay', name: 'Random Delay Mining', desc: 'Mengacak delay hancurkan block agar bot terlihat natural (anti-ban).' }
+      { key: 'strategy.randomMiningDelay', name: 'Random Delay Mining', desc: 'Mengacak delay hancurkan block agar bot terlihat natural (anti-ban).' },
+      { key: 'strategy.autoCraft', name: 'Auto Crafting', desc: 'Membuat Crafting Table, Furnace, Chest, dan Tool cadangan secara otomatis.' },
+      { key: 'strategy.autoPlace', name: 'Auto Placement', desc: 'Menempatkan Chest, Furnace, dan Crafting Table secara otomatis saat dibutuhkan.' },
+      { key: 'strategy.autoSmelt', name: 'Auto Smelting', desc: 'Membakar raw ores (besi, emas, tembaga) menggunakan Furnace terdekat secara otomatis.' },
+      { key: 'strategy.farmMode', name: 'Cobble Generator Mode', desc: 'Gunakan mode generator cobblestone/batu biasa (bukan OneBlock).' }
     ];
 
     features.forEach(f => {
-      const pathKeys = f.key.split('.');
-      const val = pathKeys.reduce((o, i) => o[i], this.config);
+      let val;
+      if (f.key === 'strategy.farmMode') {
+        val = this.config.strategy.farmMode === 'COBBLE_GEN';
+      } else {
+        const pathKeys = f.key.split('.');
+        val = pathKeys.reduce((o, i) => o[i], this.config);
+      }
       
       const item = document.createElement('div');
       item.className = 'feature-item';
@@ -386,16 +395,23 @@ const App = {
       { key: 'authSystem.autoLogin', elemId: 'feature-authSystem-autoLogin' },
       { key: 'subserver.autoJoin', elemId: 'feature-subserver-autoJoin' },
       { key: 'chest.enabled', elemId: 'feature-chest-enabled' },
-      { key: 'strategy.randomMiningDelay', elemId: 'feature-strategy-randomMiningDelay' }
+      { key: 'strategy.randomMiningDelay', elemId: 'feature-strategy-randomMiningDelay' },
+      { key: 'strategy.autoCraft', elemId: 'feature-strategy-autoCraft' },
+      { key: 'strategy.autoPlace', elemId: 'feature-strategy-autoPlace' },
+      { key: 'strategy.autoSmelt', elemId: 'feature-strategy-autoSmelt' },
+      { key: 'strategy.farmMode', elemId: 'feature-strategy-farmMode' }
     ];
 
     toggles.forEach(t => {
-      const pathKeys = t.key.split('.');
       const isChecked = document.getElementById(t.elemId).checked;
       
-      // Update config object
-      if (pathKeys.length === 2) {
-        this.config[pathKeys[0]][pathKeys[1]] = isChecked;
+      if (t.key === 'strategy.farmMode') {
+        this.config.strategy.farmMode = isChecked ? 'COBBLE_GEN' : 'ONEBLOCK';
+      } else {
+        const pathKeys = t.key.split('.');
+        if (pathKeys.length === 2) {
+          this.config[pathKeys[0]][pathKeys[1]] = isChecked;
+        }
       }
     });
 

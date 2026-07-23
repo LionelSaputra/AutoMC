@@ -403,15 +403,24 @@ class Miner {
       await this.ensureSafeHeldItem();
     }
 
-    // Auto-craft, auto-place chest/crafting table/furnace and auto-expand island platform
-    await this.autoCraftCraftingTable();
-    await this.autoPlaceCraftingTable();
-    await this.autoCraftTools();
-    await this.autoCraftFurnace();
-    await this.autoPlaceFurnace();
-    await this.autoSmelt();
-    await this.autoCraftChest();
-    await this.autoPlaceChest();
+    // Auto-craft, auto-place chest/crafting table/furnace and auto-smelt conditionally controlled by config
+    if (this.config.strategy.autoCraft !== false) {
+      await this.autoCraftCraftingTable();
+      await this.autoCraftTools();
+      await this.autoCraftFurnace();
+      await this.autoCraftChest();
+    }
+    
+    if (this.config.strategy.autoPlace !== false) {
+      await this.autoPlaceCraftingTable();
+      await this.autoPlaceFurnace();
+      await this.autoPlaceChest();
+    }
+    
+    if (this.config.strategy.autoSmelt !== false) {
+      await this.autoSmelt();
+    }
+    
     await this.ensureSafeHeldItem();
     await this.autoEat();
 

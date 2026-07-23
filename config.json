@@ -57,7 +57,7 @@
     "inventoryFullnessThresholdPercent": 80,
     "reconnectDelayMs": 10000,
     "miningDelayMs": 150,
-    "randomMiningDelay": false,
+    "randomMiningDelay": true,
     "minMiningDelayMs": 120,
     "maxMiningDelayMs": 320
   },
