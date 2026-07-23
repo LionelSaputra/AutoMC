@@ -355,6 +355,11 @@ const App = {
       { key: 'subserver.autoJoin', name: 'Auto Join Subserver', desc: 'Otomatis mengirim command subserver selector (/oneblock).' },
       { key: 'chest.enabled', name: 'Auto Chest Storage', desc: 'Memasukkan item ke dalam chest saat tas penuh.' },
       { key: 'strategy.randomMiningDelay', name: 'Random Delay Mining', desc: 'Mengacak delay hancurkan block agar bot terlihat natural (anti-ban).' },
+      { key: 'strategy.autoBreak', name: 'Auto Break Blocks (Mining)', desc: 'Menambang/menghancurkan OneBlock atau generator batu secara otomatis.' },
+      { key: 'strategy.autoCollect', name: 'Auto Collect Items', desc: 'Mendekati dan memungut drop item di tanah secara otomatis.' },
+      { key: 'strategy.autoEat', name: 'Auto Eat Food', desc: 'Otomatis memakan makanan di tas saat tingkat kelaparan bot turun.' },
+      { key: 'strategy.autoCombat', name: 'Auto Kill Mobs (Combat)', desc: 'Menyerang dan membunuh monster agresif di sekitar bot secara otomatis.' },
+      { key: 'strategy.autoSell', name: 'Auto Sell Items', desc: 'Menjual barang komoditas ke server via /sellgui saat tas penuh.' },
       { key: 'strategy.autoCraft', name: 'Auto Crafting', desc: 'Membuat Crafting Table, Furnace, Chest, dan Tool cadangan secara otomatis.' },
       { key: 'strategy.autoPlace', name: 'Auto Placement', desc: 'Menempatkan Chest, Furnace, dan Crafting Table secara otomatis saat dibutuhkan.' },
       { key: 'strategy.autoSmelt', name: 'Auto Smelting', desc: 'Membakar raw ores (besi, emas, tembaga) menggunakan Furnace terdekat secara otomatis.' },
@@ -367,7 +372,9 @@ const App = {
         val = this.config.strategy.farmMode === 'COBBLE_GEN';
       } else {
         const pathKeys = f.key.split('.');
-        val = pathKeys.reduce((o, i) => o[i], this.config);
+        // Ensure property defaults to true if undefined to support backward compatibility
+        const currentVal = pathKeys.reduce((o, i) => o[i], this.config);
+        val = currentVal !== false;
       }
       
       const item = document.createElement('div');
@@ -396,6 +403,11 @@ const App = {
       { key: 'subserver.autoJoin', elemId: 'feature-subserver-autoJoin' },
       { key: 'chest.enabled', elemId: 'feature-chest-enabled' },
       { key: 'strategy.randomMiningDelay', elemId: 'feature-strategy-randomMiningDelay' },
+      { key: 'strategy.autoBreak', elemId: 'feature-strategy-autoBreak' },
+      { key: 'strategy.autoCollect', elemId: 'feature-strategy-autoCollect' },
+      { key: 'strategy.autoEat', elemId: 'feature-strategy-autoEat' },
+      { key: 'strategy.autoCombat', elemId: 'feature-strategy-autoCombat' },
+      { key: 'strategy.autoSell', elemId: 'feature-strategy-autoSell' },
       { key: 'strategy.autoCraft', elemId: 'feature-strategy-autoCraft' },
       { key: 'strategy.autoPlace', elemId: 'feature-strategy-autoPlace' },
       { key: 'strategy.autoSmelt', elemId: 'feature-strategy-autoSmelt' },
@@ -653,6 +665,47 @@ const App = {
         this.refreshInventory();
       } else {
         this.showToast(`Gagal membuang item: ${data.error}`, 'error');
+      }
+    } catch (e) {
+      this.showToast('Koneksi server gagal', 'error');
+    }
+  },
+
+  async sendChat() {
+    const input = document.getElementById('chat-input');
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    this.showToast(`Mengirim pesan...`, 'info');
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        this.showToast('Pesan berhasil terkirim!', 'success');
+        input.value = '';
+      } else {
+        this.showToast(`Gagal mengirim: ${data.error}`, 'error');
+      }
+    } catch (e) {
+      this.showToast('Koneksi server gagal', 'error');
+    }
+  },
+
+  async warpToIsland() {
+    this.showToast('Mengirim perintah teleport /is...', 'info');
+    try {
+      const res = await fetch('/api/action/warp', {
+        method: 'POST'
+      });
+      const data = await res.json();
+      if (data.ok) {
+        this.showToast('Teleportasi dipicu!', 'success');
+      } else {
+        this.showToast(`Gagal teleport: ${data.error}`, 'error');
       }
     } catch (e) {
       this.showToast('Koneksi server gagal', 'error');

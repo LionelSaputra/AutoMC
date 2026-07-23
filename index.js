@@ -137,6 +137,8 @@ function createBot() {
     version: config.server.version || false
   });
 
+  bot.config = config; // Attach config reference
+
   const profitEngine = new ProfitEngine(config);
   inventoryManager = new InventoryManager(bot, profitEngine, config);
   islandAutomator = new IslandAutomator(bot, config);
@@ -605,6 +607,16 @@ const dashboardController = {
     
     console.log(`[Web API] Coordinates auto-detected. OneBlock: (${oneblock.x}, ${oneblock.y}, ${oneblock.z}), Chest: (${chest.x}, ${chest.y}, ${chest.z})`);
     return { oneblock, chest };
+  },
+  sendChat: async (message) => {
+    if (!bot) throw new Error('Bot is offline');
+    bot.chat(message);
+    console.log(`[Web Chat] Sent: "${message}"`);
+  },
+  warpToIsland: async () => {
+    if (!bot) throw new Error('Bot is offline');
+    bot.chat('/is');
+    console.log(`[Web Action] Forced teleport back to island (/is)`);
   }
 };
 

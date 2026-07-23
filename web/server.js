@@ -115,6 +115,36 @@ app.get('/api/detect-coordinates', async (req, res) => {
   }
 });
 
+app.post('/api/chat', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const { message } = req.body;
+  if (!message) return res.status(400).json({ error: 'Missing message content' });
+  try {
+    if (typeof _botController.sendChat === 'function') {
+      await _botController.sendChat(message);
+      res.json({ ok: true });
+    } else {
+      res.status(501).json({ error: 'Chat sending not supported' });
+    }
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/action/warp', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  try {
+    if (typeof _botController.warpToIsland === 'function') {
+      await _botController.warpToIsland();
+      res.json({ ok: true });
+    } else {
+      res.status(501).json({ error: 'Warp not supported' });
+    }
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── API: Config ───────────────────────────────────────────────────────────────
 app.get('/api/config', (req, res) => {
   try {

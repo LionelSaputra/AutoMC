@@ -392,7 +392,7 @@ class InventoryManager {
     }
 
     // 2. Sell Commodities via /sellgui
-    if (toSell.length > 0) {
+    if (toSell.length > 0 && this.config.strategy.autoSell !== false) {
       const itemNames = toSell.map(i => `${i.count}x ${i.name}`).join(', ');
       console.log(`[Inventory] Attempting /sellgui for ${toSell.length} commodity stacks: [${itemNames}]`);
       await this.sellViaGui(toSell);

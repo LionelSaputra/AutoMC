@@ -55,6 +55,11 @@ class MobCombat {
    */
   async _tick() {
     if (this.isAttacking) return;
+    
+    // Check dynamic configuration flag
+    if (this.bot.config && this.bot.config.strategy && this.bot.config.strategy.autoCombat === false) {
+      return;
+    }
 
     try {
       const target = this._findNearestHostile();

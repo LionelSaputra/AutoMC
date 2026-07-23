@@ -107,6 +107,21 @@
       <div class="last-action" id="last-action">--</div>
     </div>
 
+    <!-- Quick Actions & Remote Chat Console -->
+    <div class="glass-card">
+      <h2 class="card-title">💬 Aksi Cepat & Konsol Chat</h2>
+      <p class="card-desc">Kirim command/chat ke server Minecraft atau lakukan teleportasi darurat.</p>
+      
+      <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+        <button class="btn btn-primary" onclick="App.warpToIsland()" style="flex: 1; padding: 10px; background: rgba(52, 152, 219, 0.2); border: 1px solid rgba(52, 152, 219, 0.4); color: #3498db;">🏝 Teleport ke Island (/is)</button>
+      </div>
+
+      <div style="display: flex; gap: 10px;">
+        <input type="text" id="chat-input" placeholder="Ketik pesan atau command (misal: /money, Halo semua)..." style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" onkeydown="if(event.key === 'Enter') App.sendChat()" />
+        <button class="btn btn-primary" onclick="App.sendChat()" style="padding: 10px 20px;">💬 Kirim</button>
+      </div>
+    </div>
+
     <!-- Recent Logs Preview -->
     <div class="glass-card">
       <div class="card-title-row">

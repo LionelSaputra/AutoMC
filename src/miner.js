@@ -215,6 +215,11 @@ class Miner {
       return;
     }
 
+    if (this.config.strategy.autoBreak === false) {
+      await this.sleep(1000);
+      return;
+    }
+
     const farmMode = this.config.strategy.farmMode || 'ONEBLOCK';
     let targetPos = null;
 
@@ -397,7 +402,9 @@ class Miner {
     if (isBroken) {
       // Always attempt to pick up nearby drops after breaking a block.
       // Even if inventory is nearly full, collect what we can before deposit.
-      await this.collectNearbyItems();
+      if (this.config.strategy.autoCollect !== false) {
+        await this.collectNearbyItems();
+      }
       // Re-equip tool immediately after collecting so bot doesn't hold a block
       // when interacting with crafting tables / chests next
       await this.ensureSafeHeldItem();
@@ -422,7 +429,9 @@ class Miner {
     }
     
     await this.ensureSafeHeldItem();
-    await this.autoEat();
+    if (this.config.strategy.autoEat !== false) {
+      await this.autoEat();
+    }
 
     // --- Junk entity tracking via snapshot diff ---
     // Snapshot ALL currently known entity IDs before trash phase
@@ -434,7 +443,7 @@ class Miner {
 
     // After depositing/selling, pick up any ore drops that were previously skipped
     // because the inventory was full. Now that space is freed, collect them.
-    if (postManageFullness < preManageFullness || postManageFullness < 80) {
+    if (this.config.strategy.autoCollect !== false && (postManageFullness < preManageFullness || postManageFullness < 80)) {
       await this.collectNearbyItems();
     }
 
