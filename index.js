@@ -19,6 +19,14 @@ const webServer = require('./web/server');
 // Storage context for logging mapping
 const botStorage = new AsyncLocalStorage();
 
+const toolMaxDurabilities = {
+  wooden_pickaxe: 59, stone_pickaxe: 131, iron_pickaxe: 250, golden_pickaxe: 32, diamond_pickaxe: 1561, netherite_pickaxe: 2031,
+  wooden_axe: 59, stone_axe: 131, iron_axe: 250, golden_axe: 32, diamond_axe: 1561, netherite_axe: 2031,
+  wooden_shovel: 59, stone_shovel: 131, iron_shovel: 250, golden_shovel: 32, diamond_shovel: 1561, netherite_shovel: 2031,
+  wooden_hoe: 59, stone_hoe: 131, iron_hoe: 250, golden_hoe: 32, diamond_hoe: 1561, netherite_hoe: 2031,
+  shears: 238
+};
+
 // Override global console methods to capture logs in dashboard
 const originalLog = console.log;
 const originalWarn = console.warn;
@@ -174,6 +182,12 @@ class BotInstance {
     this.isLoggedIn = false;
     this.hasJoinedSubserver = false;
     this.hasSentIslandCommand = false;
+
+    // Durability tracking context
+    this.lastHeldItemName = null;
+    this.lastDurability = null;
+    this.lastDurabilityTime = null;
+    this.durabilityDropRate = 0;
   }
 
   // Wrapper to execute callback within AsyncLocalStorage store context
@@ -633,6 +647,66 @@ class BotInstance {
       }
     }
 
+    const held = this.bot.heldItem;
+    let toolDurability = null;
+    let toolMax = null;
+    let timeRemainingStr = 'Idle / Tidak menambang';
+
+    if (held && toolMaxDurabilities[held.name]) {
+      toolMax = toolMaxDurabilities[held.name];
+      const damage = (held.durabilityUsed !== undefined) ? held.durabilityUsed : ((held.damage !== undefined) ? held.damage : 0);
+      const remaining = Math.max(0, toolMax - damage);
+      toolDurability = remaining;
+
+      const now = Date.now();
+      if (this.lastHeldItemName === held.name && this.lastDurability !== null && this.lastDurabilityTime !== null) {
+        const timeDiffSeconds = (now - this.lastDurabilityTime) / 1000;
+        const durDiff = this.lastDurability - remaining;
+
+        if (durDiff > 0 && timeDiffSeconds > 0) {
+          const instantRate = durDiff / timeDiffSeconds;
+          if (this.durabilityDropRate === 0) {
+            this.durabilityDropRate = instantRate;
+          } else {
+            this.durabilityDropRate = this.durabilityDropRate * 0.8 + instantRate * 0.2;
+          }
+          this.lastDurability = remaining;
+          this.lastDurabilityTime = now;
+        } else if (durDiff < 0) {
+          this.lastDurability = remaining;
+          this.lastDurabilityTime = now;
+          this.durabilityDropRate = 0;
+        } else {
+          if (now - this.lastDurabilityTime > 8000) {
+            this.durabilityDropRate = this.durabilityDropRate * 0.9;
+            if (this.durabilityDropRate < 0.05) this.durabilityDropRate = 0;
+          }
+        }
+      } else {
+        this.lastHeldItemName = held.name;
+        this.lastDurability = remaining;
+        this.lastDurabilityTime = now;
+        this.durabilityDropRate = 0;
+      }
+
+      if (this.durabilityDropRate > 0) {
+        const secondsRemaining = remaining / this.durabilityDropRate;
+        if (secondsRemaining > 3600) {
+          const hrs = Math.floor(secondsRemaining / 3600);
+          const mins = Math.round((secondsRemaining % 3600) / 60);
+          timeRemainingStr = `${hrs} jam ${mins} menit`;
+        } else if (secondsRemaining > 60) {
+          const mins = Math.floor(secondsRemaining / 60);
+          const secs = Math.round(secondsRemaining % 60);
+          timeRemainingStr = `${mins} menit ${secs} detik`;
+        } else {
+          timeRemainingStr = `${Math.round(secondsRemaining)} detik`;
+        }
+      } else {
+        timeRemainingStr = 'Aktif (Idle / Stabil)';
+      }
+    }
+
     return {
       running: true,
       username: this.username,
@@ -640,6 +714,13 @@ class BotInstance {
       health: this.bot.health,
       food: this.bot.food,
       progress: this.botProgress,
+      tool: held ? {
+        name: held.name,
+        displayName: held.displayName || held.name,
+        durability: toolDurability,
+        maxDurability: toolMax,
+        timeRemaining: timeRemainingStr
+      } : null,
       inventory: {
         used: items.length,
         percent: fullness,

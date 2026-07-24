@@ -272,6 +272,43 @@ const App = {
       invBar.style.width = '0%';
       this.renderOfflineInventory();
     }
+
+    // Tool Durability UI
+    const toolLabel = document.getElementById('bot-tool-label');
+    const toolDurVal = document.getElementById('bot-tool-dur');
+    const toolDurBar = document.getElementById('tool-dur-bar');
+    const toolEstVal = document.getElementById('bot-tool-est');
+
+    if (this.botStatus.running && this.botStatus.tool) {
+      const tool = this.botStatus.tool;
+      const toolName = tool.name.replace(/_/g, ' ');
+      toolLabel.innerText = 'Durability ' + toolName.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+      if (tool.durability !== null && tool.maxDurability) {
+        const pct = (tool.durability / tool.maxDurability) * 100;
+        toolDurVal.innerText = `${tool.durability}/${tool.maxDurability}`;
+        toolDurBar.style.width = `${pct}%`;
+        
+        if (pct > 50) {
+          toolDurBar.style.background = 'linear-gradient(90deg, var(--accent), var(--accent))';
+        } else if (pct > 20) {
+          toolDurBar.style.background = 'linear-gradient(90deg, var(--warn), var(--warn))';
+        } else {
+          toolDurBar.style.background = 'linear-gradient(90deg, var(--danger), var(--danger))';
+        }
+        
+        toolEstVal.innerText = `Estimasi: ${tool.timeRemaining}`;
+      } else {
+        toolDurVal.innerText = '--';
+        toolDurBar.style.width = '0%';
+        toolEstVal.innerText = 'Bukan Alat Standard';
+      }
+    } else {
+      toolLabel.innerText = 'Durability Pickaxe';
+      toolDurVal.innerText = '--';
+      toolDurBar.style.width = '0%';
+      toolEstVal.innerText = 'Bot tidak memegang alat';
+    }
   },
 
   renderOfflineStatus() {
@@ -287,6 +324,11 @@ const App = {
     document.getElementById('bot-inv').innerText = '--';
     document.getElementById('inv-bar').style.width = '0%';
     this.renderOfflineInventory();
+
+    document.getElementById('bot-tool-label').innerText = 'Durability Pickaxe';
+    document.getElementById('bot-tool-dur').innerText = '--';
+    document.getElementById('tool-dur-bar').style.width = '0%';
+    document.getElementById('bot-tool-est').innerText = 'Bot sedang offline';
   },
 
   // ─── BOTS LIST & MANAGEMENT (CRUD) ─────────────────────────────────────────
