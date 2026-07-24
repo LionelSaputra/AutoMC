@@ -407,6 +407,18 @@ class InventoryManager {
       const throwaway = remaining
         .filter(item => {
           if (!item || !item.name) return false;
+          
+          // NEVER toss any tools, weapons, armor, or special items
+          const name = item.name.toLowerCase();
+          const isToolOrArmor = name.endsWith('_pickaxe') || name.endsWith('_axe') || name.endsWith('_shovel') || name.endsWith('_hoe') ||
+                                name.endsWith('_sword') || name.endsWith('_helmet') || name.endsWith('_chestplate') || name.endsWith('_leggings') ||
+                                name.endsWith('_boots') || name === 'shears' || name === 'shield' || name === 'bow' || name === 'crossbow' ||
+                                name === 'fishing_rod' || name === 'totem_of_undying' || name === 'bucket' || name === 'water_bucket' ||
+                                name === 'lava_bucket' || name === 'milk_bucket' || name === 'saddle' || name === 'elytra' || name.includes('shulker_box') ||
+                                name.includes('book');
+          if (isToolOrArmor) return false;
+          if (item.nbt) return false; // NEVER toss items with NBT/enchantments
+
           const entry = pricing[item.name];
           // Only toss UNKNOWN items not in pricing config. Never toss KEEP/RARE/COMMODITY with value.
           if (!entry) return true; // UNKNOWN -> toss
