@@ -1,11 +1,14 @@
 /**
  * SPA Frontend Script for MC Bot Dashboard
+ * Modified to support Multi-Bot operations and Proxy Configuration.
  */
 
 const App = {
   activeSection: 'overview',
   config: null,
   botStatus: { running: false, phase: 'offline' },
+  botsStatus: [],
+  selectedBotUsername: null,
   autoscroll: true,
   logFilter: 'ALL',
 
@@ -57,6 +60,7 @@ const App = {
     // Update header title
     const titleMap = {
       overview: 'Overview',
+      bots: 'Kelola Bot (Multi-Bot)',
       features: 'Fitur Bot',
       inventory: 'Isi Tas (Inventory)',
       config: 'Konfigurasi Bot',
@@ -96,44 +100,33 @@ const App = {
 
   // ─── BOT API CALLS ─────────────────────────────────────────────────────────
   async startBot() {
-    this.updateLastAction('Memulai bot...');
-    try {
-      const res = await fetch('/api/start', { method: 'POST' });
-      const data = await res.json();
-      if (data.ok) {
-        this.showToast('Bot berhasil dinyalakan', 'success');
-      } else {
-        this.showToast(`Gagal menyalakan bot: ${data.error}`, 'error');
-      }
-    } catch (e) {
-      this.showToast('Koneksi backend error', 'error');
-    }
+    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    await this.controlBotAction(this.selectedBotUsername, 'start');
   },
 
   async stopBot() {
-    this.updateLastAction('Menghentikan bot...');
-    try {
-      const res = await fetch('/api/stop', { method: 'POST' });
-      const data = await res.json();
-      if (data.ok) {
-        this.showToast('Bot berhasil dihentikan', 'success');
-      } else {
-        this.showToast(`Gagal menghentikan bot: ${data.error}`, 'error');
-      }
-    } catch (e) {
-      this.showToast('Koneksi backend error', 'error');
-    }
+    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    await this.controlBotAction(this.selectedBotUsername, 'stop');
   },
 
   async restartBot() {
-    this.updateLastAction('Merestart bot...');
+    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    await this.controlBotAction(this.selectedBotUsername, 'restart');
+  },
+
+  async controlBotAction(username, action) {
+    this.updateLastAction(`${action.toUpperCase()} bot ${username}...`);
     try {
-      const res = await fetch('/api/restart', { method: 'POST' });
+      const res = await fetch(`/api/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+      });
       const data = await res.json();
       if (data.ok) {
-        this.showToast('Bot berhasil direstart', 'success');
+        this.showToast(`Bot ${username} berhasil di-${action}`, 'success');
       } else {
-        this.showToast(`Gagal merestart bot: ${data.error}`, 'error');
+        this.showToast(`Gagal ${action} bot: ${data.error}`, 'error');
       }
     } catch (e) {
       this.showToast('Koneksi backend error', 'error');
@@ -150,8 +143,24 @@ const App = {
       try {
         const res = await fetch('/api/status');
         const data = await res.json();
-        this.botStatus = data;
-        this.renderStatus();
+        
+        this.botsStatus = data.bots || [];
+        this.updateBotSelector();
+        this.renderBotsList();
+
+        // Default selected bot to first available if not set
+        if (!this.selectedBotUsername && this.botsStatus.length > 0) {
+          this.selectedBotUsername = this.botsStatus[0].username;
+        }
+
+        const activeBotStatus = this.botsStatus.find(b => b.username === this.selectedBotUsername);
+        if (activeBotStatus) {
+          this.botStatus = activeBotStatus;
+          this.renderStatus();
+        } else {
+          this.botStatus = { running: false, phase: 'offline' };
+          this.renderOfflineStatus();
+        }
         
         // Update connection indicator
         document.getElementById('conn-dot').className = 'conn-dot live';
@@ -164,6 +173,46 @@ const App = {
       setTimeout(poll, 1500);
     };
     poll();
+  },
+
+  updateBotSelector() {
+    const select = document.getElementById('active-bot-select');
+    if (!select) return;
+    const currentVal = select.value || this.selectedBotUsername;
+
+    const usernames = [];
+    if (this.config && this.config.bots) {
+      usernames.push(...this.config.bots.map(b => b.username));
+    }
+    this.botsStatus.forEach(b => {
+      if (!usernames.includes(b.username)) usernames.push(b.username);
+    });
+
+    if (usernames.length === 0 && this.config && this.config.server.username) {
+      usernames.push(this.config.server.username);
+    }
+
+    select.innerHTML = usernames.map(u => `<option value="${u}">${u}</option>`).join('');
+    if (usernames.includes(currentVal)) {
+      select.value = currentVal;
+    } else if (usernames.length > 0) {
+      select.value = usernames[0];
+      this.selectedBotUsername = usernames[0];
+    }
+  },
+
+  selectBot(username) {
+    this.selectedBotUsername = username;
+    const activeBotStatus = this.botsStatus.find(b => b.username === username);
+    if (activeBotStatus) {
+      this.botStatus = activeBotStatus;
+      this.renderStatus();
+    } else {
+      this.botStatus = { running: false, phase: 'offline' };
+      this.renderOfflineStatus();
+    }
+    this.renderInventory();
+    this.filterLogs();
   },
 
   renderStatus() {
@@ -230,7 +279,7 @@ const App = {
     document.getElementById('sidebar-dot').className = 'badge-dot danger';
     document.getElementById('bot-phase').innerText = 'STOPPED';
     document.getElementById('bot-phase').style.color = 'var(--danger)';
-    document.getElementById('bot-username').innerText = 'Server disconnected';
+    document.getElementById('bot-username').innerText = this.selectedBotUsername ? `${this.selectedBotUsername} (Offline)` : 'Server disconnected';
     document.getElementById('bot-health').innerText = '--';
     document.getElementById('health-bar').style.width = '0%';
     document.getElementById('bot-progress').innerText = '--';
@@ -238,6 +287,137 @@ const App = {
     document.getElementById('bot-inv').innerText = '--';
     document.getElementById('inv-bar').style.width = '0%';
     this.renderOfflineInventory();
+  },
+
+  // ─── BOTS LIST & MANAGEMENT (CRUD) ─────────────────────────────────────────
+  renderBotsList() {
+    const tbody = document.getElementById('bots-tbody');
+    if (!tbody) return;
+
+    const botConfigs = (this.config && this.config.bots) ? this.config.bots : [];
+    if (botConfigs.length === 0 && this.config) {
+      botConfigs.push({
+        username: this.config.server.username,
+        proxy: this.config.proxy,
+        enabled: true,
+        isFallback: true
+      });
+    }
+
+    if (botConfigs.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">Tidak ada bot yang dikonfigurasi.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = '';
+    botConfigs.forEach((botCfg, index) => {
+      const status = this.botsStatus.find(b => b.username === botCfg.username);
+      const isOnline = status ? status.running : false;
+      const phase = status ? status.phase.toUpperCase() : 'OFFLINE';
+      
+      const proxyText = (botCfg.proxy && botCfg.proxy.enabled) 
+        ? `<span style="color: var(--accent); font-size: 0.85rem;">Aktif (${botCfg.proxy.url.replace(/:[^:]*@/, ':***@')})</span>` 
+        : `<span style="color: var(--text-secondary); font-size: 0.85rem;">Nonaktif</span>`;
+         
+      const statusBadge = isOnline
+        ? `<span class="bot-badge" style="background: rgba(0, 220, 130, 0.1); color: var(--accent); padding: 4px 8px; border-radius: 4px; font-size: 0.85rem;"><span class="badge-dot online"></span> ${phase}</span>`
+        : `<span class="bot-badge" style="background: rgba(255, 77, 109, 0.1); color: var(--danger); padding: 4px 8px; border-radius: 4px; font-size: 0.85rem;"><span class="badge-dot danger"></span> OFFLINE</span>`;
+
+      const toggleBtn = isOnline
+        ? `<button class="btn btn-ghost btn-sm" onclick="App.controlBotAction('${botCfg.username}', 'stop')" style="padding: 2px 6px; font-size: 0.75rem; border-color: var(--danger); color: var(--danger);">Stop</button>`
+        : `<button class="btn btn-ghost btn-sm" onclick="App.controlBotAction('${botCfg.username}', 'start')" style="padding: 2px 6px; font-size: 0.75rem; border-color: var(--accent); color: var(--accent);">Start</button>`;
+
+      const editAction = botCfg.isFallback 
+        ? `<span style="color: var(--text-secondary); font-size: 0.8rem;">Bot Global</span>`
+        : `<button class="btn btn-ghost btn-sm" onclick="App.editBotForm(${index})" style="padding: 2px 6px; font-size: 0.75rem;">Edit</button>
+           <button class="btn btn-ghost btn-sm" onclick="App.deleteBot(${index})" style="padding: 2px 6px; font-size: 0.75rem; border-color: var(--danger); color: var(--danger);">Hapus</button>`;
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="font-weight: 600; color: var(--text-primary);">${botCfg.username}</td>
+        <td>${proxyText}</td>
+        <td>${statusBadge}</td>
+        <td>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            ${toggleBtn}
+            <button class="btn btn-ghost btn-sm" onclick="App.controlBotAction('${botCfg.username}', 'restart')" style="padding: 2px 6px; font-size: 0.75rem;">Restart</button>
+            ${editAction}
+          </div>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  },
+
+  showAddBotForm() {
+    document.getElementById('bot-form-index').value = '-1';
+    document.getElementById('bot-form-username').value = '';
+    document.getElementById('bot-form-password').value = '';
+    document.getElementById('bot-form-proxy-enabled').value = 'false';
+    document.getElementById('bot-form-proxy-url').value = '';
+    document.getElementById('bot-form-title').innerText = '👤 Tambah Bot Baru';
+    document.getElementById('bot-form-card').style.display = 'block';
+  },
+
+  hideBotForm() {
+    document.getElementById('bot-form-card').style.display = 'none';
+  },
+
+  editBotForm(index) {
+    if (!this.config || !this.config.bots || !this.config.bots[index]) return;
+    const botCfg = this.config.bots[index];
+    document.getElementById('bot-form-index').value = String(index);
+    document.getElementById('bot-form-username').value = botCfg.username;
+    document.getElementById('bot-form-password').value = botCfg.password || '';
+    document.getElementById('bot-form-proxy-enabled').value = botCfg.proxy ? String(botCfg.proxy.enabled) : 'false';
+    document.getElementById('bot-form-proxy-url').value = botCfg.proxy ? (botCfg.proxy.url || '') : '';
+    document.getElementById('bot-form-title').innerText = `👤 Edit Bot: ${botCfg.username}`;
+    document.getElementById('bot-form-card').style.display = 'block';
+  },
+
+  async saveBotForm() {
+    const idx = parseInt(document.getElementById('bot-form-index').value, 10);
+    const username = document.getElementById('bot-form-username').value.trim();
+    const password = document.getElementById('bot-form-password').value.trim();
+    const proxyEnabled = document.getElementById('bot-form-proxy-enabled').value === 'true';
+    const proxyUrl = document.getElementById('bot-form-proxy-url').value.trim();
+
+    if (!username) return this.showToast('Username bot wajib diisi', 'error');
+
+    if (!this.config.bots) this.config.bots = [];
+
+    const newBot = {
+      username,
+      password: password || undefined,
+      proxy: {
+        enabled: proxyEnabled,
+        url: proxyUrl
+      },
+      enabled: true
+    };
+
+    if (idx === -1) {
+      this.config.bots.push(newBot);
+      this.showToast('Bot berhasil ditambahkan', 'success');
+    } else {
+      this.config.bots[idx] = newBot;
+      this.showToast('Bot berhasil diperbarui', 'success');
+    }
+
+    await this.postConfig();
+    this.hideBotForm();
+    this.renderBotsList();
+  },
+
+  async deleteBot(index) {
+    if (!this.config || !this.config.bots || !this.config.bots[index]) return;
+    const username = this.config.bots[index].username;
+    if (confirm(`Apakah Anda yakin ingin menghapus bot ${username}?`)) {
+      this.config.bots.splice(index, 1);
+      this.showToast(`Bot ${username} dihapus dari config`, 'success');
+      await this.postConfig();
+      this.renderBotsList();
+    }
   },
 
   // ─── CONFIGURATION MANAGER ─────────────────────────────────────────────────
@@ -248,6 +428,8 @@ const App = {
       this.renderConfigForm();
       this.renderFeaturesGrid();
       this.renderPricingTable();
+      this.updateBotSelector();
+      this.renderBotsList();
     } catch (e) {
       this.showToast('Gagal memuat config.json', 'error');
     }
@@ -261,6 +443,11 @@ const App = {
     document.getElementById('cfg-owner').value = this.config.server.ownerUsername || '';
     document.getElementById('cfg-password').value = this.config.authSystem.password || '';
     document.getElementById('cfg-login-cmd').value = this.config.authSystem.loginCommand || '';
+    
+    // Global proxy options
+    document.getElementById('cfg-proxy-enabled').value = this.config.proxy ? String(this.config.proxy.enabled) : 'false';
+    document.getElementById('cfg-proxy-url').value = this.config.proxy ? (this.config.proxy.url || '') : '';
+
     document.getElementById('cfg-inv-threshold').value = this.config.strategy.inventoryFullnessThresholdPercent;
     document.getElementById('cfg-min-delay').value = this.config.strategy.minMiningDelayMs || 120;
     document.getElementById('cfg-max-delay').value = this.config.strategy.maxMiningDelayMs || 320;
@@ -270,6 +457,21 @@ const App = {
     document.getElementById('cfg-chest-x').value = this.config.chest.x;
     document.getElementById('cfg-chest-y').value = this.config.chest.y;
     document.getElementById('cfg-chest-z').value = this.config.chest.z;
+    
+    const cobgen = this.config.strategy.cobbleGenCoords;
+    if (cobgen) {
+      if (Array.isArray(cobgen)) {
+        document.getElementById('cfg-cobgen-list').value = cobgen.map(c => `${c.x},${c.y},${c.z}`).join('; ');
+      } else {
+        document.getElementById('cfg-cobgen-list').value = `${cobgen.x},${cobgen.y},${cobgen.z}`;
+      }
+    } else {
+      document.getElementById('cfg-cobgen-list').value = '';
+    }
+    document.getElementById('cfg-stand-x').value = this.config.strategy.minerStandCoords ? this.config.strategy.minerStandCoords.x : '';
+    document.getElementById('cfg-stand-y').value = this.config.strategy.minerStandCoords ? this.config.strategy.minerStandCoords.y : '';
+    document.getElementById('cfg-stand-z').value = this.config.strategy.minerStandCoords ? this.config.strategy.minerStandCoords.z : '';
+
     document.getElementById('cfg-join-cmd').value = this.config.subserver.joinCommand || '';
     document.getElementById('cfg-join-delay').value = this.config.subserver.delayAfterLoginMs || 3000;
   },
@@ -282,6 +484,12 @@ const App = {
     this.config.server.ownerUsername = document.getElementById('cfg-owner').value;
     this.config.authSystem.password = document.getElementById('cfg-password').value;
     this.config.authSystem.loginCommand = document.getElementById('cfg-login-cmd').value;
+    
+    // Save global proxy
+    if (!this.config.proxy) this.config.proxy = {};
+    this.config.proxy.enabled = document.getElementById('cfg-proxy-enabled').value === 'true';
+    this.config.proxy.url = document.getElementById('cfg-proxy-url').value.trim();
+
     this.config.strategy.inventoryFullnessThresholdPercent = parseInt(document.getElementById('cfg-inv-threshold').value, 10);
     this.config.strategy.minMiningDelayMs = parseInt(document.getElementById('cfg-min-delay').value, 10);
     this.config.strategy.maxMiningDelayMs = parseInt(document.getElementById('cfg-max-delay').value, 10);
@@ -291,6 +499,42 @@ const App = {
     this.config.chest.x = parseFloat(document.getElementById('cfg-chest-x').value);
     this.config.chest.y = parseFloat(document.getElementById('cfg-chest-y').value);
     this.config.chest.z = parseFloat(document.getElementById('cfg-chest-z').value);
+
+    const cobgenRaw = document.getElementById('cfg-cobgen-list').value.trim();
+    if (cobgenRaw) {
+      const parts = cobgenRaw.split(';').map(p => p.trim()).filter(p => p.length > 0);
+      const coords = parts.map(part => {
+        const xy = part.split(',').map(n => parseFloat(n.trim()));
+        if (xy.length === 3 && xy.every(n => !isNaN(n))) {
+          return { x: xy[0], y: xy[1], z: xy[2] };
+        }
+        return null;
+      }).filter(c => c !== null);
+
+      if (coords.length > 1) {
+        this.config.strategy.cobbleGenCoords = coords;
+      } else if (coords.length === 1) {
+        this.config.strategy.cobbleGenCoords = coords[0];
+      } else {
+        this.config.strategy.cobbleGenCoords = null;
+      }
+    } else {
+      this.config.strategy.cobbleGenCoords = null;
+    }
+
+    const standX = document.getElementById('cfg-stand-x').value;
+    const standY = document.getElementById('cfg-stand-y').value;
+    const standZ = document.getElementById('cfg-stand-z').value;
+    if (standX !== '' && standY !== '' && standZ !== '') {
+      this.config.strategy.minerStandCoords = {
+        x: parseFloat(standX),
+        y: parseFloat(standY),
+        z: parseFloat(standZ)
+      };
+    } else {
+      this.config.strategy.minerStandCoords = null;
+    }
+
     this.config.subserver.joinCommand = document.getElementById('cfg-join-cmd').value;
     this.config.subserver.delayAfterLoginMs = parseInt(document.getElementById('cfg-join-delay').value, 10);
 
@@ -303,9 +547,10 @@ const App = {
   },
 
   async autoDetectCoordinates() {
-    this.showToast('Mendeteksi koordinat pulau dari bot...', 'info');
+    if (!this.selectedBotUsername) return this.showToast('Pilih bot aktif terlebih dahulu', 'error');
+    this.showToast(`Mendeteksi koordinat pulau dari bot ${this.selectedBotUsername}...`, 'info');
     try {
-      const res = await fetch('/api/detect-coordinates');
+      const res = await fetch(`/api/detect-coordinates?username=${this.selectedBotUsername}`);
       const data = await res.json();
       
       if (data.oneblock) {
@@ -363,6 +608,7 @@ const App = {
       { key: 'strategy.autoCraft', name: 'Auto Crafting', desc: 'Membuat Crafting Table, Furnace, Chest, dan Tool cadangan secara otomatis.' },
       { key: 'strategy.autoPlace', name: 'Auto Placement', desc: 'Menempatkan Chest, Furnace, dan Crafting Table secara otomatis saat dibutuhkan.' },
       { key: 'strategy.autoSmelt', name: 'Auto Smelting', desc: 'Membakar raw ores (besi, emas, tembaga) menggunakan Furnace terdekat secara otomatis.' },
+      { key: 'strategy.bypassIsOnIslandCheck', name: 'Bypass Island Verification', desc: 'Langsung mulai mining tanpa menunggu status pulau terdeteksi dari chat.' },
       { key: 'strategy.farmMode', name: 'Cobble Generator Mode', desc: 'Gunakan mode generator cobblestone/batu biasa (bukan OneBlock).' }
     ];
 
@@ -372,7 +618,6 @@ const App = {
         val = this.config.strategy.farmMode === 'COBBLE_GEN';
       } else {
         const pathKeys = f.key.split('.');
-        // Ensure property defaults to true if undefined to support backward compatibility
         const currentVal = pathKeys.reduce((o, i) => o[i], this.config);
         val = currentVal !== false;
       }
@@ -411,6 +656,7 @@ const App = {
       { key: 'strategy.autoCraft', elemId: 'feature-strategy-autoCraft' },
       { key: 'strategy.autoPlace', elemId: 'feature-strategy-autoPlace' },
       { key: 'strategy.autoSmelt', elemId: 'feature-strategy-autoSmelt' },
+      { key: 'strategy.bypassIsOnIslandCheck', elemId: 'feature-strategy-bypassIsOnIslandCheck' },
       { key: 'strategy.farmMode', elemId: 'feature-strategy-farmMode' }
     ];
 
@@ -447,7 +693,6 @@ const App = {
     Object.keys(this.config.pricing).forEach(key => {
       const item = this.config.pricing[key];
       
-      // Filters
       if (filterVal !== 'ALL' && item.type !== filterVal) return;
       if (searchVal && !key.toLowerCase().includes(searchVal)) return;
 
@@ -538,6 +783,7 @@ const App = {
     const tsStr = new Date(entry.ts).toLocaleTimeString();
     const line = document.createElement('div');
     line.className = 'log-line';
+    line.setAttribute('data-bot', entry.botName || '');
 
     // Parse category format e.g. [Miner] Blabla
     const categoryMatch = entry.text.match(/^\[(.*?)\]/);
@@ -551,11 +797,13 @@ const App = {
     // Keep terminal size in check
     if (terminal.children.length > 500) terminal.firstChild.remove();
     
-    // Preview appends (remove HTML tags for preview)
-    const prevLine = document.createElement('div');
-    prevLine.innerText = `[${tsStr}] ${entry.text}`;
-    preview.appendChild(prevLine);
-    if (preview.children.length > 10) preview.firstChild.remove();
+    // Only add to log preview if it belongs to selected bot or is system-wide log
+    if (!entry.botName || entry.botName === this.selectedBotUsername) {
+      const prevLine = document.createElement('div');
+      prevLine.innerText = `[${tsStr}] ${entry.text}`;
+      preview.appendChild(prevLine);
+      if (preview.children.length > 10) preview.firstChild.remove();
+    }
 
     this.filterLogs();
     
@@ -583,6 +831,14 @@ const App = {
     const lines = document.getElementById('log-terminal').querySelectorAll('.log-line');
     
     lines.forEach(line => {
+      const lineBot = line.getAttribute('data-bot');
+      const matchesBot = !lineBot || !this.selectedBotUsername || lineBot === this.selectedBotUsername;
+      
+      if (!matchesBot) {
+        line.classList.add('hidden');
+        return;
+      }
+
       if (filterVal === 'ALL') {
         line.classList.remove('hidden');
       } else {
@@ -612,7 +868,7 @@ const App = {
     if (!tbody) return;
 
     if (!this.botStatus.running || !this.botStatus.inventory || !this.botStatus.inventory.items || this.botStatus.inventory.items.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="4" class="table-loading">Tas kosong atau bot tidak memegang item.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" class="table-loading">Tas kosong atau bot offline.</td></tr>`;
       return;
     }
 
@@ -643,20 +899,28 @@ const App = {
     try {
       const res = await fetch('/api/status');
       const data = await res.json();
-      this.botStatus = data;
-      this.renderStatus();
+      
+      this.botsStatus = data.bots || [];
+      const activeBotStatus = this.botsStatus.find(b => b.username === this.selectedBotUsername);
+      if (activeBotStatus) {
+        this.botStatus = activeBotStatus;
+        this.renderStatus();
+      } else {
+        this.showToast('Gagal menyegarkan status inventori: bot offline', 'error');
+      }
     } catch (e) {
       this.showToast('Gagal menyegarkan status inventori', 'error');
     }
   },
 
   async dropItem(slot) {
-    this.showToast(`Membuang item di slot ${slot}...`, 'info');
+    if (!this.selectedBotUsername) return this.showToast('Pilih bot aktif', 'error');
+    this.showToast(`Membuang item di slot ${slot} untuk ${this.selectedBotUsername}...`, 'info');
     try {
       const res = await fetch('/api/inventory/drop', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slot })
+        body: JSON.stringify({ username: this.selectedBotUsername, slot })
       });
       const data = await res.json();
       if (data.ok) {
@@ -671,16 +935,17 @@ const App = {
   },
 
   async sendChat() {
+    if (!this.selectedBotUsername) return this.showToast('Pilih bot aktif', 'error');
     const input = document.getElementById('chat-input');
     const msg = input.value.trim();
     if (!msg) return;
 
-    this.showToast(`Mengirim pesan...`, 'info');
+    this.showToast(`Mengirim pesan sebagai ${this.selectedBotUsername}...`, 'info');
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: msg })
+        body: JSON.stringify({ username: this.selectedBotUsername, message: msg })
       });
       const data = await res.json();
       if (data.ok) {
@@ -695,10 +960,13 @@ const App = {
   },
 
   async warpToIsland() {
-    this.showToast('Mengirim perintah teleport /is...', 'info');
+    if (!this.selectedBotUsername) return this.showToast('Pilih bot aktif', 'error');
+    this.showToast(`Mengirim perintah teleport /is untuk ${this.selectedBotUsername}...`, 'info');
     try {
       const res = await fetch('/api/action/warp', {
-        method: 'POST'
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: this.selectedBotUsername })
       });
       const data = await res.json();
       if (data.ok) {

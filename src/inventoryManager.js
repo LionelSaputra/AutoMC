@@ -43,8 +43,9 @@ class InventoryManager {
 
     if (fullness >= this.thresholdPercent) {
       const now = Date.now();
+      const canFreeSlots = (this.config.chest && this.config.chest.enabled) || (this.config.strategy.autoSell !== false);
       const hasEmptySlot = this.bot.inventory.items().length < 36;
-      if (this.lastProcessTime && (now - this.lastProcessTime < 45000) && hasEmptySlot) {
+      if (this.lastProcessTime && (now - this.lastProcessTime < 45000) && (hasEmptySlot || !canFreeSlots)) {
         return;
       }
       this.lastProcessTime = now;

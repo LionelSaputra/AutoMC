@@ -24,6 +24,18 @@ class Miner {
     this.isOnIsland = false;
     this._consecutiveAirTicks = 0;
 
+    // Initialize overrides immediately
+    this.applyMineflayerOverrides();
+
+    // Bind overrides to events to prevent Mineflayer's async plugin initialization from overwriting them
+    this.bot.on('inject_allowed', () => this.applyMineflayerOverrides());
+    this.bot.on('spawn', () => {
+      this.applyMineflayerOverrides();
+      this.setupInventorySanitizer();
+    });
+  }
+
+  applyMineflayerOverrides() {
     // Override canDigBlock to fix Mineflayer 4.x custom enchantment iteration crash
     this.bot.canDigBlock = (block) => {
       if (!block) return false;
@@ -38,7 +50,8 @@ class Miner {
       const blockHardness = typeof block.hardness === 'number' ? block.hardness : 1.0;
       if (blockHardness === -1) return Infinity; // unbreakable block
       
-      const heldItem = this.bot.heldItem;
+      // Use currently held item (already equipped), fallback to best tool scan
+      const heldItem = this.bot.heldItem || this.getBestToolForBlock(block);
       const heldName = heldItem ? heldItem.name.toLowerCase() : '';
       const blockName = block.name.toLowerCase();
 
@@ -74,19 +87,26 @@ class Miner {
         else if (heldName.startsWith('golden_')) multiplier = 12.0;
       }
 
-      // Efficiency enchantment speed boost
+      // Efficiency enchantment speed boost (compatible with older NBT and newer 1.21 item components)
       let efficiencyBoost = 0;
-      if (heldItem && heldItem.nbt) {
-        try {
-          const enchants = heldItem.nbt.value?.Enchantments?.value?.value || [];
-          const eff = enchants.find(e => e.id?.value === 'minecraft:efficiency' || e.id?.value === 'efficiency');
-          if (eff) {
-            const level = eff.lvl?.value || 0;
-            if (level > 0 && multiplier > 1.0) {
-              efficiencyBoost = level * level + 1;
-            }
-          }
-        } catch (err) {}
+      if (heldItem) {
+        let level = 0;
+        if (heldItem.enchants) {
+          const raw = Array.isArray(heldItem.enchants) ? heldItem.enchants : Object.values(heldItem.enchants);
+          const eff = raw.find(e => e && (e.name === 'efficiency' || e.id === 'efficiency' || e.name?.includes('efficiency') || e.id?.includes('efficiency')));
+          if (eff) level = eff.lvl || eff.level || 0;
+        }
+        if (level === 0 && heldItem.nbt) {
+          try {
+            const enchants = heldItem.nbt.value?.Enchantments?.value?.value || [];
+            const eff = enchants.find(e => e.id?.value === 'minecraft:efficiency' || e.id?.value === 'efficiency');
+            if (eff) level = eff.lvl?.value || 0;
+          } catch (err) {}
+        }
+        
+        if (level > 0 && multiplier > 1.0) {
+          efficiencyBoost = level * level + 1;
+        }
       }
       
       const totalSpeed = multiplier + efficiencyBoost;
@@ -111,13 +131,16 @@ class Miner {
       
       if (blockBreakingDelta >= 1.0) return 0;
       const ticks = Math.ceil(1.0 / blockBreakingDelta);
-      return ticks * 50;
+      
+      // Dynamic buffer: stone/cobble doesn't need buffer (50ms buffer), ores need 300ms
+      let buffer = 50;
+      if (blockName.includes('ore')) {
+        buffer = 300;
+      }
+      
+      const time = ticks * 50 + buffer;
+      return time;
     };
-
-    // Lazily setup inventory sanitization once the bot spawns
-    this.bot.once('spawn', () => {
-      this.setupInventorySanitizer();
-    });
   }
 
   setupInventorySanitizer() {
@@ -210,7 +233,9 @@ class Miner {
    * Single mining cycle: locate block, equip best tool, break block, check inventory.
    */
   async mineCycle() {
-    if (!this.isOnIsland) {
+    this.applyMineflayerOverrides();
+    const bypassIsCheck = this.config.strategy.bypassIsOnIslandCheck || false;
+    if (!this.isOnIsland && !bypassIsCheck) {
       await this.sleep(1000);
       return;
     }
@@ -220,29 +245,83 @@ class Miner {
       return;
     }
 
+    // If a manual standing position is defined in the config, walk to it before searching target blocks
+    const standCoords = this.config.strategy.minerStandCoords;
+    if (standCoords) {
+      const standPos = vec3(standCoords.x, standCoords.y, standCoords.z);
+      const botPos = this.bot.entity.position;
+      if (botPos.distanceTo(standPos) > 100) {
+        // Too far to walk manually, wait until teleported/transferred there
+        await this.sleep(1000);
+        return;
+      }
+      if (Math.abs(botPos.x - (standPos.x + 0.5)) > 0.40 || Math.abs(botPos.z - (standPos.z + 0.1)) > 0.40 || Math.abs(botPos.y - standPos.y) > 0.5) {
+        console.log(`[Miner Positioning] Moving to manual standing position at (${standPos.x + 0.5}, ${standPos.y}, ${standPos.z + 0.1})...`);
+        await this.walkTo(standPos.offset(0.5, 0, 0.1), 0.1);
+      }
+    }
+
     const farmMode = this.config.strategy.farmMode || 'ONEBLOCK';
-    let targetPos = null;
+    let targetPositions = [];
 
     if (farmMode === 'COBBLE_GEN') {
-      if (!this.cobbleGenPos) {
-        const configCoords = this.config.strategy.cobbleGenCoords;
-        if (configCoords) {
-          this.cobbleGenPos = vec3(configCoords.x, configCoords.y, configCoords.z);
+      const configCoords = this.config.strategy.cobbleGenCoords;
+      if (configCoords) {
+        if (Array.isArray(configCoords)) {
+          targetPositions = configCoords.map(c => vec3(c.x, c.y, c.z));
         } else {
+          targetPositions = [vec3(configCoords.x, configCoords.y, configCoords.z)];
+        }
+      } else {
+        if (!this.cobbleGenPos) {
           const detected = this.autoDetectCobbleGen();
           if (detected) {
             this.cobbleGenPos = detected;
           }
         }
+        if (this.cobbleGenPos) {
+          targetPositions = [this.cobbleGenPos];
+        }
       }
-      targetPos = this.cobbleGenPos;
     } else {
-      targetPos = this.oneblockPos;
+      targetPositions = [this.oneblockPos];
     }
 
-    if (!targetPos) {
+    if (targetPositions.length === 0) {
       await this.sleep(250);
       return;
+    }
+
+    // Diagnostics Throttled Log
+    if (!this._lastDebugTime || Date.now() - this._lastDebugTime > 8000) {
+      this._lastDebugTime = Date.now();
+      const firstBlock = targetPositions[0] ? this.bot.blockAt(targetPositions[0]) : null;
+      const bp = this.bot.entity.position;
+      const flooredPos = `(${Math.floor(bp.x)}, ${Math.floor(bp.y)}, ${Math.floor(bp.z)})`;
+      console.log(`[Miner Debug] Bot Pos: ${flooredPos} (Float: ${bp.x.toFixed(2)}, ${bp.y.toFixed(2)}, ${bp.z.toFixed(2)}) | Target: ${targetPositions.map(p => `(${p.x},${p.y},${p.z})`).join('; ')} | First Block: ${firstBlock ? firstBlock.name : 'null'}`);
+      
+      try {
+        console.log(`[Miner Block Scan (Y=100)]`);
+        for (let z = -78005; z <= -77995; z++) {
+          let line = `  Z=${z}: `;
+          for (let x = 159000; x <= 159008; x++) {
+            const b = this.bot.blockAt(vec3(x, 100, z));
+            line += `X${x}:${b ? b.name.replace('_block', '').replace('_ore', '') : 'null'} `;
+          }
+          console.log(line);
+        }
+        console.log(`[Miner Block Scan (Y=99)]`);
+        for (let z = -78005; z <= -77995; z++) {
+          let line = `  Z=${z}: `;
+          for (let x = 159000; x <= 159008; x++) {
+            const b = this.bot.blockAt(vec3(x, 99, z));
+            line += `X${x}:${b ? b.name.replace('_block', '').replace('_ore', '') : 'null'} `;
+          }
+          console.log(line);
+        }
+      } catch (e) {
+        console.log(`[Miner Block Scan Error] ${e.message}`);
+      }
     }
 
     // Safety check: if bot fell into void (Y < 85), execute teleport recovery immediately
@@ -253,10 +332,31 @@ class Miner {
       return;
     }
 
-    let block = this.bot.blockAt(targetPos);
+    // Find the first target position that contains a solid block and is within reach (<= 4.25 blocks)
+    let targetPos = null;
+    let block = null;
 
-    if (!block || block.name === 'air' || block.name === 'cave_air' || block.name === 'void_air') {
+    const eyePos = this.bot.entity.position.offset(0, 1.6, 0);
+    for (const pos of targetPositions) {
+      const blockCenter = pos.offset(0.5, 0.5, 0.5);
+      if (eyePos.distanceTo(blockCenter) > 4.25) {
+        continue; // Skip out-of-reach blocks
+      }
+      
+      const b = this.bot.blockAt(pos);
+      if (b && b.name !== 'air' && b.name !== 'cave_air' && b.name !== 'void_air' && !b.name.includes('water') && !b.name.includes('lava')) {
+        targetPos = pos;
+        block = b;
+        break;
+      }
+    }
+
+    // If all target blocks are air (or no solid block found)
+    if (!block) {
       if (farmMode === 'ONEBLOCK') {
+        targetPos = targetPositions[0];
+        block = this.bot.blockAt(targetPos);
+
         this._consecutiveAirTicks = (this._consecutiveAirTicks || 0) + 1;
         if (this._consecutiveAirTicks > 16) { // 16 * 250ms = 4 seconds
           console.log('[Miner Recovery] OneBlock block stuck as air for 4s. Teleporting back with /is to refresh chunks...');
@@ -271,14 +371,16 @@ class Miner {
           if (newPos) {
             this.oneblockPos = newPos;
             block = this.bot.blockAt(newPos);
+            targetPos = newPos;
           }
         }
       } else {
         // In Cobble Gen mode, the block is regenerating. Wait for a solid block to appear.
-        await this.sleep(200);
+        await this.sleep(150);
         return;
       }
-      if (!block || block.name === 'air' || block.name === 'cave_air' || block.name === 'void_air') {
+
+      if (!block || block.name === 'air' || block.name === 'cave_air' || block.name === 'void_air' || block.name.includes('water') || block.name.includes('lava')) {
         await this.sleep(250);
         return;
       }
@@ -286,18 +388,20 @@ class Miner {
 
     this._consecutiveAirTicks = 0; // reset on valid block
 
-    // If bot is standing directly on top of target position, physically walk to a safe adjacent block
-    const botPos = this.bot.entity.position;
-    if (Math.floor(botPos.x) === targetPos.x && Math.floor(botPos.z) === targetPos.z) {
-      const safePos = this.findSafeStandingPosition(targetPos);
-      if (safePos) {
-        console.log(`[Miner Positioning] Stepping off spawn block onto safe block at (${safePos.x.toFixed(1)}, ${safePos.z.toFixed(1)})...`);
-        await this.walkTo(safePos);
-      } else {
-        console.log(`[Miner Positioning] No safe adjacent block found! Walking backwards slightly...`);
-        this.bot.setControlState('back', true);
-        await this.sleep(300);
-        this.bot.setControlState('back', false);
+    // If no manual standing position, check if bot is directly on target position
+    if (!this.config.strategy.minerStandCoords) {
+      const currentBotPos = this.bot.entity.position;
+      if (Math.floor(currentBotPos.x) === targetPos.x && Math.floor(currentBotPos.z) === targetPos.z) {
+        const safePos = this.findSafeStandingPosition(targetPos);
+        if (safePos) {
+          console.log(`[Miner Positioning] Stepping off spawn block onto safe block at (${safePos.x.toFixed(1)}, ${safePos.z.toFixed(1)})...`);
+          await this.walkTo(safePos);
+        } else {
+          console.log(`[Miner Positioning] No safe adjacent block found! Walking backwards slightly...`);
+          this.bot.setControlState('back', true);
+          await this.sleep(300);
+          this.bot.setControlState('back', false);
+        }
       }
     }
 
@@ -311,11 +415,13 @@ class Miner {
     // Calculate dig duration using our custom digTime calculator
     let digTimeMs = 1000;
     try {
+      console.log(`[Miner Debug Tool] Block: ${block.name}, Held: ${heldItem ? heldItem.name : 'none'}, onGround: ${this.bot.entity.onGround}, isInWater: ${this.bot.entity.isInWater}`);
       digTimeMs = this.bot.digTime(block);
     } catch (e) {
       digTimeMs = 1000;
     }
 
+    const botPos = this.bot.entity.position;
     console.log(`[Miner] Targeting "${originalName}" (Est. dig time: ${digTimeMs}ms, Tool: ${heldItem ? heldItem.name : 'hand'}) | Bot Pos: (${botPos.x.toFixed(2)}, ${botPos.y.toFixed(2)}, ${botPos.z.toFixed(2)})`);
 
     // Look at target block with a small randomized humanized offset to mimic micro mouse movement
@@ -355,25 +461,51 @@ class Miner {
     }, swingMs);
 
     let digTimeout;
+    let blockCheckInterval;
+    // On OneBlock servers the broken block is never replaced with air — it immediately
+    // becomes the next block. Mineflayer's digPromise only resolves when block→air,
+    // so we wrap everything in our own Promise that resolves as soon as the block
+    // name changes (ore gone) OR rejects on timeout.
+    let isBroken = false;
     try {
-      // Send dig packet & wait for dig process completion
-      const digPromise = this.bot.dig(block, 'ignore');
-      
-      // Dig timeout to prevent infinite hang if server cancels block break event
-      const timeoutPromise = new Promise((_, reject) => {
+      await new Promise((resolveOuter, rejectOuter) => {
+        blockCheckInterval = setInterval(() => {
+          // Use block NAME (not type/state ID) — blocks like redstone_ore change their
+          // state ID (lit=true vs lit=false) while being mined without being a different block.
+          const targetBlock = this.bot.blockAt(targetPos);
+          if (!targetBlock || targetBlock.name !== originalName) {
+            // Only resolve if we have been digging for at least 95% of digTimeMs,
+            // or if the block has genuinely been replaced by a non-air block on the server.
+            // This prevents false successes from client-side prediction setting block to air.
+            const elapsed = Date.now() - startTime;
+            const isGenuineNewBlock = targetBlock && targetBlock.name !== 'air' && targetBlock.name !== 'cave_air' && targetBlock.name !== 'void_air';
+            if (isGenuineNewBlock || elapsed >= digTimeMs * 0.95) {
+              clearInterval(blockCheckInterval);
+              blockCheckInterval = null;
+              isBroken = true;
+              resolveOuter();
+              return;
+            }
+          }
+        }, 20);
+
+        // Dig timeout: if block never changes within digTimeMs + grace, give up.
         digTimeout = setTimeout(() => {
           this.bot.stopDigging();
-          reject(new Error('Digging timed out'));
-        }, digTimeMs + 2000);
-      });
+          rejectOuter(new Error('Digging timed out'));
+        }, digTimeMs + 2500);
 
-      await Promise.race([digPromise, timeoutPromise]);
+        // Start the actual dig. We pass 'ignore' so Mineflayer doesn't try to look.
+        // We don't await or race this — our blockCheckInterval drives completion.
+        this.bot.dig(block, 'ignore').catch(() => {
+          // Mineflayer may reject when we call stopDigging on timeout — ignore.
+        });
+      });
     } catch (digErr) {
-      console.warn(`[Miner Dig Error Detail] Name: ${digErr.name || 'N/A'}, Msg: ${digErr.message || 'N/A'}, Stack: ${digErr.stack || 'N/A'}`);
-      if (digErr.message.includes('timed out') || digErr.message.includes('aborted')) {
+      if (digErr.message && digErr.message.includes('timed out')) {
         this._consecutiveTimeouts = (this._consecutiveTimeouts || 0) + 1;
-        if (this._consecutiveTimeouts >= 2) {
-          console.warn('[Miner Recovery] Multiple consecutive dig failures detected! Inventory or dimension desync suspected. Teleporting back with /is...');
+        if (this._consecutiveTimeouts >= 3) {
+          console.warn('[Miner Recovery] 3 consecutive dig timeouts. Teleporting back with /is...');
           this.bot.chat('/is');
           this._consecutiveTimeouts = 0;
           await this.sleep(4000);
@@ -382,21 +514,18 @@ class Miner {
       }
     } finally {
       clearTimeout(digTimeout);
+      if (blockCheckInterval) clearInterval(blockCheckInterval);
       isDigging = false;
       clearInterval(swingInterval);
+      // Make sure any pending dig is stopped cleanly if we're not already resolved.
+      if (!isBroken) {
+        try { this.bot.stopDigging(); } catch (_) {}
+      }
     }
 
-    // Verify empirical block break completion (wait up to 1s for server block update)
-    let isBroken = false;
-    for (let i = 0; i < 10; i++) {
-      const currentBlock = this.bot.blockAt(targetPos);
-      if (!currentBlock || currentBlock.type !== originalType) {
-        isBroken = true;
-        this._consecutiveTimeouts = 0;
-        console.log(`[Miner SUCCESS] Block "${originalName}" broken! (Time: ${Date.now() - startTime}ms)`);
-        break;
-      }
-      await this.sleep(100);
+    if (isBroken) {
+      this._consecutiveTimeouts = 0;
+      console.log(`[Miner SUCCESS] Block "${originalName}" broken! (Time: ${Date.now() - startTime}ms)`);
     }
 
     if (isBroken) {
@@ -808,10 +937,11 @@ class Miner {
         const pick = items.find(item => item && item.name && item.name.startsWith(tier + '_pickaxe'));
         if (pick) return pick;
       }
-      // Fallback: any tool
-      return items.find(item => item && item.name &&
-        (item.name.includes('pickaxe') || item.name.includes('axe') || item.name.includes('shovel')) &&
-        !item.name.includes('hoe')) || null;
+      // Fallback: any pickaxe (never shovel — shovel is wrong for stone/ores)
+      const anyPick = items.find(item => item && item.name && item.name.includes('pickaxe'));
+      if (anyPick) return anyPick;
+      // Last resort: any axe (better than shovel for hard blocks)
+      return items.find(item => item && item.name && item.name.includes('_axe') && !item.name.includes('hoe')) || null;
     }
 
     const name = (block.name || '').toLowerCase();
@@ -902,12 +1032,15 @@ class Miner {
   /**
    * Moves the bot to the specified target position by looking and walking forward
    */
-  async walkTo(targetPos) {
-    const threshold = 0.25;
+  async walkTo(targetPos, customThreshold = null) {
+    const threshold = customThreshold !== null ? customThreshold : 0.25;
     const startTime = Date.now();
+    let lastPos = this.bot.entity.position.clone();
+    let stuckTicks = 0;
+    
     this.bot.setControlState('jump', false);
     
-    while (Date.now() - startTime < 1500) {
+    while (Date.now() - startTime < 2500) { // extended to 2.5s
       const pos = this.bot.entity.position;
       const dx = targetPos.x - pos.x;
       const dz = targetPos.z - pos.z;
@@ -915,12 +1048,28 @@ class Miner {
       if (dist < threshold) {
         break;
       }
+
+      // Check if we are stuck (not moving much)
+      const movedDist = pos.distanceTo(lastPos);
+      if (movedDist < 0.05) {
+        stuckTicks++;
+        if (stuckTicks > 4) { // stuck for ~200ms
+          this.bot.setControlState('jump', true);
+          await this.sleep(80);
+          this.bot.setControlState('jump', false);
+          stuckTicks = 0;
+        }
+      } else {
+        stuckTicks = 0;
+      }
+      lastPos = pos.clone();
       
       await this.bot.lookAt(targetPos.offset(0, 0.5, 0), true);
       this.bot.setControlState('forward', true);
       await this.sleep(50);
     }
     this.bot.setControlState('forward', false);
+    this.bot.setControlState('jump', false);
   }
 
   /**
@@ -1260,7 +1409,12 @@ class Miner {
       const block = this.bot.findBlock({
         matching: (b) => {
           if (!searchBlocks.includes(b.name)) return false;
-          
+
+          // Ensure the block is open from above (not a wall/frame block covered by other solid blocks)
+          const blockAbove = this.bot.blockAt(b.position.offset(0, 1, 0));
+          const hasAirAbove = !blockAbove || ['air', 'cave_air', 'void_air'].includes(blockAbove.name);
+          if (!hasAirAbove) return false;
+
           const neighbors = [
             this.bot.blockAt(b.position.offset(1, 0, 0)),
             this.bot.blockAt(b.position.offset(-1, 0, 0)),

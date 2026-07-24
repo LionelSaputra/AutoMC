@@ -1,11 +1,12 @@
 /**
  * Mineflayer OneBlock Profit Optimization Bot
- * Main Entry Point
+ * Main Entry Point - Multi-Bot & Proxy Enabled version
  */
 
 const mineflayer = require('mineflayer');
 const fs = require('fs');
 const path = require('path');
+const { AsyncLocalStorage } = require('async_hooks');
 
 const ProfitEngine = require('./src/profitEngine');
 const InventoryManager = require('./src/inventoryManager');
@@ -14,6 +15,9 @@ const IslandAutomator = require('./src/islandAutomator');
 const MobCombat = require('./src/mobCombat');
 
 const webServer = require('./web/server');
+
+// Storage context for logging mapping
+const botStorage = new AsyncLocalStorage();
 
 // Override global console methods to capture logs in dashboard
 const originalLog = console.log;
@@ -31,27 +35,31 @@ function formatLogMessage(args) {
 
 console.log = (...args) => {
   originalLog(...args);
-  webServer.appendLog(formatLogMessage(args));
+  const botInst = botStorage.getStore();
+  const botName = botInst ? botInst.username : null;
+  const prefix = botName ? `[${botName}] ` : '';
+  webServer.appendLog(prefix + formatLogMessage(args), botName);
 };
+
 console.warn = (...args) => {
   originalWarn(...args);
-  webServer.appendLog(formatLogMessage(args));
+  const botInst = botStorage.getStore();
+  const botName = botInst ? botInst.username : null;
+  const prefix = botName ? `[${botName}] ` : '';
+  webServer.appendLog(prefix + formatLogMessage(args), botName);
 };
+
 console.error = (...args) => {
   originalError(...args);
-  webServer.appendLog(formatLogMessage(args));
+  const botInst = botStorage.getStore();
+  const botName = botInst ? botInst.username : null;
+  const prefix = botName ? `[${botName}] ` : '';
+  webServer.appendLog(prefix + formatLogMessage(args), botName);
 };
 
 // Load configuration
 const configPath = path.join(__dirname, 'config.json');
 const configExamplePath = path.join(__dirname, 'config.example.json');
-
-// Debug: show what files are available in the app directory
-try {
-  const dirFiles = fs.readdirSync(__dirname);
-  originalLog('[Debug] App directory (__dirname):', __dirname);
-  originalLog('[Debug] Files in directory:', dirFiles.join(', '));
-} catch (e) { originalLog('[Debug] Could not list directory:', e.message); }
 
 let config;
 
@@ -89,11 +97,7 @@ try {
   }
 }
 
-
-
-
-
-// Allow Railway/cloud environment variables to override sensitive config values
+// Allow environment variables to override global defaults
 if (process.env.BOT_HOST)        config.server.host       = process.env.BOT_HOST;
 if (process.env.BOT_PORT)        config.server.port       = parseInt(process.env.BOT_PORT, 10);
 if (process.env.BOT_USERNAME)    config.server.username   = process.env.BOT_USERNAME;
@@ -101,449 +105,524 @@ if (process.env.BOT_OWNER)       config.server.ownerUsername = process.env.BOT_O
 if (process.env.BOT_PASSWORD)    config.authSystem.password = process.env.BOT_PASSWORD;
 if (process.env.WEB_PORT)        process.env.PORT         = process.env.WEB_PORT;
 
-let bot = null;
-let miner = null;
-let mobCombat = null;
-let inventoryManager = null;
-let islandAutomator = null;
-let isReconnecting = false;
-let currentWindow = null;
+// Active Bots Map (username -> BotInstance)
+const activeBotsMap = new Map();
 
-// Realtime parsed stats from server logs
-let botProgress = { percent: 0, broken: 0, total: 0 };
-
-// Track active timeouts to prevent memory leaks/overlapping loops on reconnect
-let activeTimeouts = [];
-function setTimeoutTracked(fn, delay) {
-  const t = setTimeout(fn, delay);
-  activeTimeouts.push(t);
-  return t;
-}
-function clearAllTimeouts() {
-  for (const t of activeTimeouts) {
-    clearTimeout(t);
+/**
+ * Returns active bot configurations list (supporting fallback to single bot)
+ */
+function getActiveBotList() {
+  if (config.bots && Array.isArray(config.bots) && config.bots.length > 0) {
+    return config.bots;
   }
-  activeTimeouts = [];
-}
-
-function createBot() {
-  console.log(`[System] Connecting to ${config.server.host}:${config.server.port} as ${config.server.username}...`);
-
-  bot = mineflayer.createBot({
-    host: config.server.host,
-    port: config.server.port,
-    username: config.server.username,
-    auth: config.server.auth || 'offline',
-    version: config.server.version || false
-  });
-
-  bot.config = config; // Attach config reference
-
-  const profitEngine = new ProfitEngine(config);
-  inventoryManager = new InventoryManager(bot, profitEngine, config);
-  islandAutomator = new IslandAutomator(bot, config);
-  miner = new Miner(bot, inventoryManager, config, islandAutomator);
-  mobCombat = new MobCombat(bot);
-
-  let isLoggedIn = false;
-  let hasJoinedSubserver = false;
-  let hasSentIslandCommand = false;
-
-  // Function to execute auth (register or login)
-  const performAuth = () => {
-    if (isLoggedIn || !config.authSystem || !config.authSystem.password) return;
-
-    const pass = config.authSystem.password;
-    const loginCmd = (config.authSystem.loginCommand || '/login {password}').replace(/{password}/g, pass);
-
-    console.log(`[Auth] Executing auto-login: ${loginCmd.replace(pass, '***')}`);
-    bot.chat(loginCmd);
-    isLoggedIn = true;
-  };
-
-  // 1. Initial Spawn in Server Lobby
-  bot.once('spawn', () => {
-    console.log(`[System] Initial spawn in server lobby!`);
-    performAuth();
-
-    // Send subserver join command (/oneblock)
-    if (config.subserver && config.subserver.autoJoin && !hasJoinedSubserver) {
-      setTimeoutTracked(() => {
-        console.log(`[Subserver] Sending command: ${config.subserver.joinCommand || '/oneblock'}...`);
-        bot.chat(config.subserver.joinCommand || '/oneblock');
-        hasJoinedSubserver = true;
-      }, 3500);
+  // Single-bot config fallback
+  return [
+    {
+      username: config.server.username,
+      password: config.authSystem.password,
+      proxy: config.proxy,
+      enabled: true
     }
-  });
-
-  // Reset island state on every spawn/dimension transfer
-  bot.on('spawn', () => {
-    if (miner) {
-      miner.isOnIsland = false;
-    }
-    hasSentIslandCommand = false;
-  });
-
-  // 2. Helper to warp to Island and start mining once on subserver
-  const goToIslandAndMine = () => {
-    if (hasSentIslandCommand) return;
-    hasSentIslandCommand = true;
-
-    console.log(`[Island] Bot is on subserver! Waiting 3s then sending island command: ${config.island ? config.island.createCommand : '/is'}...`);
-    setTimeoutTracked(() => {
-      bot.chat(config.island ? config.island.createCommand : '/is');
-
-      // Auto-detect OneBlock position and initiate mining loop
-      setTimeoutTracked(() => {
-        if (miner) {
-          const detectedPos = islandAutomator.autoDetectOneBlock();
-          if (detectedPos) {
-            miner.setTargetPosition(detectedPos);
-          }
-          if (!miner.isMining) {
-            console.log(`[System] Initiating OneBlock mining loop on island...`);
-            miner.start();
-          }
-        }
-        // Start mob combat system
-        if (mobCombat) {
-          mobCombat.start();
-        }
-      }, 4000);
-    }, 3000);
-  };
-
-  // Event: Listen for GUI Windows (Handling OneBlock Realm Selector & Island GUIs)
-  bot.on('windowOpen', (window) => {
-    currentWindow = window;
-    const titleStr = typeof window.title === 'string' ? window.title : JSON.stringify(window.title || '');
-    console.log(`[GUI Window Opened] Title: "${titleStr}" | Slots: ${window.slots.length}`);
-    
-    // Pass GUI window to IslandAutomator for auto-clicking target slots
-    islandAutomator.handleGuiWindow(window);
-  });
-
-  bot.on('windowClose', () => {
-    currentWindow = null;
-    console.log(`[GUI Window Closed]`);
-  });
-
-  // Helper function to check message for auth prompts and subserver warp notices
-  const processSystemText = (text) => {
-    const lower = text.toLowerCase();
-
-    // Parse progress OneBlock
-    const progressRegex = /Progress:?\s*(\d+)%\s*\((\d+)\/(\d+)\)/i;
-    const pMatch = text.match(progressRegex);
-    if (pMatch) {
-      botProgress.percent = parseInt(pMatch[1], 10);
-      botProgress.broken = parseInt(pMatch[2], 10);
-      botProgress.total = parseInt(pMatch[3], 10);
-    }
-
-    // Check login prompts
-    if (!isLoggedIn && config.authSystem && config.authSystem.password) {
-      if (lower.includes('please login') || lower.includes('silakan login') || lower.includes('gunakan /login')) {
-        performAuth();
-      }
-    }
-
-    // Detect when successfully transferred to OneBlock subserver
-    if (lower.includes('welcome') && lower.includes('oneblock') || lower.includes('joined to alwination') || lower.includes('sending you to oneblock')) {
-      goToIslandAndMine();
-    }
-
-    // Set isOnIsland once teleport is confirmed
-    if (lower.includes('teleported to your island') || lower.includes('welcome to oneblock')) {
-      if (miner) {
-        miner.isOnIsland = true;
-        miner._consecutiveAirTicks = 0;
-      }
-    }
-    // Detect TPA request from owner (e.g. lion3l) and auto-accept
-    const owner = config.server.ownerUsername || 'lion3l';
-    if (lower.includes('has requested to teleport') || lower.includes('teleport to you') || lower.includes('minta teleport') || lower.includes('tpa')) {
-      if (lower.includes(owner.toLowerCase()) || text.includes(owner)) {
-        console.log(`[TPA Auto-Accept] TPA request detected from owner "${owner}"! Executing /tpaccept...`);
-        bot.chat('/tpaccept');
-      }
-    }
-
-    // Detect island invite/coop/trust requests from owner and auto-accept
-    if (lower.includes('invite') || lower.includes('coop') || lower.includes('trust') || lower.includes('mengundang') || lower.includes('gabung')) {
-      if (lower.includes(owner.toLowerCase()) || text.includes(owner)) {
-        console.log(`[Island Invite] Detected island team/coop/trust request from owner "${owner}"! Accepting...`);
-        bot.chat('/is accept');
-        bot.chat('/is coop accept');
-        bot.chat('/is team accept');
-        bot.chat('/is trust accept');
-      }
-    }
-
-    // Detect private messages to the bot
-    if (lower.includes('-> me') || lower.includes('whispers to you') || lower.includes('membisikkan kepada anda')) {
-      if (lower.includes(bot.username.toLowerCase())) return;
-      
-      const replies = ['ya?', 'oi', 'apa?', 'kenapa?', 'bentar', 'ada apa?'];
-      const randomReply = replies[Math.floor(Math.random() * replies.length)];
-      const delay = 1500 + Math.floor(Math.random() * 2000);
-      
-      console.log(`[Conversational Auto-Reply] PM detected. Scheduling reply "${randomReply}" in ${delay}ms...`);
-      setTimeoutTracked(() => {
-        try {
-          bot.chat(randomReply);
-        } catch (e) {
-          // Ignore chat exceptions
-        }
-      }, delay);
-    }
-  };
-
-  // Event: Listen for player chat messages
-  bot.on('chat', (username, message) => {
-    if (username === bot.username) return;
-    console.log(`[Chat] <${username}> ${message}`);
-
-    processSystemText(message);
-
-    // Conversational Auto-Reply to chat mentions
-    const lowerMsg = message.toLowerCase();
-    const botName = bot.username.toLowerCase();
-    if (lowerMsg.includes('bagas') || lowerMsg.includes('ganteng') || lowerMsg.includes(botName)) {
-      if (message.startsWith('!')) return;
-
-      const replies = ['ya?', 'oi', 'apa?', 'kenapa?', 'bentar', 'ada apa?'];
-      const randomReply = replies[Math.floor(Math.random() * replies.length)];
-      const delay = 1500 + Math.floor(Math.random() * 2000);
-      
-      console.log(`[Conversational Auto-Reply] Chat mentioned bot. Scheduling reply "${randomReply}" in ${delay}ms...`);
-      setTimeoutTracked(() => {
-        try {
-          bot.chat(randomReply);
-        } catch (e) {
-          // Ignore chat exceptions
-        }
-      }, delay);
-    }
-
-    // Remote Control Commands from Owner Player or Master
-    const owner = config.server.ownerUsername || config.server.username;
-    if (username === owner || message.startsWith('!')) {
-      handleRemoteCommand(message);
-    }
-  });
-
-  // Event: System messages (Action bar / Title / Server announcements)
-  bot.on('message', (jsonMsg) => {
-    const text = jsonMsg.toString().trim();
-    if (text) {
-      console.log(`[Server System] ${text}`);
-      processSystemText(text);
-    }
-  });
-
-  // Event: Bot died - auto respawn and return to island
-  bot.on('death', () => {
-    console.warn(`[System] Bot died! Auto-respawning...`);
-    if (miner) miner.stop();
-    if (mobCombat) mobCombat.stop();
-
-    // Manually clear Mineflayer's inventory cache on death to prevent desync
-    try {
-      if (bot.inventory && bot.inventory.slots) {
-        for (let i = 0; i < bot.inventory.slots.length; i++) {
-          bot.inventory.slots[i] = null;
-        }
-      }
-      bot.heldItem = null;
-    } catch (e) {
-      console.warn(`[System Warning] Failed to clear inventory cache on death: ${e.message}`);
-    }
-
-    setTimeoutTracked(() => {
-      try {
-        bot.respawn();
-      } catch (e) {}
-      // Give server 2s to teleport after respawn, then go back to island
-      setTimeoutTracked(() => {
-        console.log(`[System] Post-death: sending /back then restarting island routine...`);
-        bot.chat('/back');
-        hasSentIslandCommand = false;
-        setTimeoutTracked(() => {
-          goToIslandAndMine();
-        }, 3000);
-      }, 2000);
-    }, 1000);
-  });
-
-  // Auto-eat food when hunger drops below 16 (80%)
-  bot.on('health', () => {
-    try {
-      if (bot.food < 16) {
-        const foods = bot.inventory.items().filter(item => {
-          const n = item.name;
-          return n.includes('bread') || n.includes('cooked') || n.includes('apple') ||
-                 n.includes('carrot') || n.includes('potato') || n.includes('chicken') ||
-                 n.includes('beef') || n.includes('porkchop') || n.includes('mutton') ||
-                 n.includes('salmon') || n.includes('cod') || n.includes('rabbit') ||
-                 n.includes('melon_slice') || n.includes('sweet_berries') || n.includes('mushroom_stew');
-        });
-        if (foods.length > 0) {
-          bot.equip(foods[0], 'hand').then(() => {
-            bot.consume().catch(() => {});
-          }).catch(() => {});
-        }
-      }
-    } catch (e) {}
-  });
-
-  // Event: Kicked or Disconnected
-  bot.on('kicked', (reason) => {
-    console.warn(`[System] Kicked from server. Reason:`, reason);
-  });
-
-  bot.on('end', () => {
-    console.warn(`[System] Connection ended.`);
-    if (miner) miner.stop();
-    if (mobCombat) mobCombat.stop();
-    scheduleReconnect();
-  });
-
-  bot.on('error', (err) => {
-    console.error(`[System Error] Connection error:`, err.message);
-  });
+  ];
 }
 
 /**
- * Remote Control Command Processor
+ * Creates custom merged configuration object for a specific bot config
  */
-function handleRemoteCommand(message) {
-  const parts = message.trim().split(' ');
-  const cmd = parts[0].toLowerCase();
-  const arg = parts.slice(1).join(' ');
-
-  switch (cmd) {
-    case '!cmd':
-    case '!run':
-      if (arg) {
-        console.log(`[Remote Control] Executing in-game command: ${arg}`);
-        bot.chat(arg);
-      }
-      break;
-
-    case '!is':
-      console.log(`[Remote Control] Executing /is command...`);
-      bot.chat('/is');
-      break;
-
-    case '!start':
-      console.log(`[Remote Control] Starting miner loop...`);
-      if (islandAutomator) {
-        const pos = islandAutomator.autoDetectOneBlock();
-        if (pos) miner.setTargetPosition(pos);
-      }
-      miner.start();
-      break;
-
-    case '!stop':
-      console.log(`[Remote Control] Stopping miner loop...`);
-      miner.stop();
-      break;
-
-    case '!sell':
-      console.log(`[Remote Control] Triggering sell routine...`);
-      inventoryManager.processInventory();
-      break;
-
-    case '!click':
-      const slot = parseInt(parts[1], 10);
-      if (currentWindow && !isNaN(slot)) {
-        console.log(`[Remote Control] Clicking GUI Slot ${slot}...`);
-        bot.clickWindow(slot, 0, 0);
-      } else {
-        console.log(`[Remote Control] No GUI window open or invalid slot.`);
-      }
-      break;
-
-    case '!status':
-      const fullness = inventoryManager ? inventoryManager.getInventoryFullness().toFixed(1) : 0;
-      console.log(`[Status] Mining: ${miner.isMining} | Target Pos: (${miner.oneblockPos.x}, ${miner.oneblockPos.y}, ${miner.oneblockPos.z}) | Inv Fullness: ${fullness}%`);
-      break;
+function mergeBotConfig(botCfg) {
+  const merged = JSON.parse(JSON.stringify(config));
+  
+  if (botCfg.username) merged.server.username = botCfg.username;
+  if (botCfg.password) merged.authSystem.password = botCfg.password;
+  
+  // Override proxy details if provided
+  if (botCfg.proxy) {
+    merged.proxy = botCfg.proxy;
   }
+  
+  // Override coordinates if provided
+  if (botCfg.oneblock) merged.oneblock = botCfg.oneblock;
+  if (botCfg.chest) merged.chest = botCfg.chest;
+  
+  // Override strategy parameters
+  if (botCfg.strategy) {
+    merged.strategy = Object.assign({}, merged.strategy, botCfg.strategy);
+  }
+  
+  return merged;
 }
 
-function scheduleReconnect() {
-  if (isReconnecting) return;
-  isReconnecting = true;
-
-  // Clean up existing bot socket connection
-  if (bot) {
-    try {
-      console.log(`[Auto-Reconnect] Closing old bot connection...`);
-      bot.quit();
-    } catch (e) {}
-    bot = null;
+/**
+ * Bot Instance Container Class
+ */
+class BotInstance {
+  constructor(botConfig, index) {
+    this.config = botConfig;
+    this.index = index;
+    this.username = botConfig.server.username;
+    
+    this.bot = null;
+    this.miner = null;
+    this.mobCombat = null;
+    this.inventoryManager = null;
+    this.islandAutomator = null;
+    
+    this.isReconnecting = false;
+    this.currentWindow = null;
+    this.botProgress = { percent: 0, broken: 0, total: 0 };
+    this.activeTimeouts = [];
+    this.isLoggedIn = false;
+    this.hasJoinedSubserver = false;
+    this.hasSentIslandCommand = false;
   }
 
-  // Clear all pending timeouts to prevent lobby/warp overlaps
-  clearAllTimeouts();
+  // Wrapper to execute callback within AsyncLocalStorage store context
+  bind(fn) {
+    return (...args) => botStorage.run(this, fn, ...args);
+  }
 
-  const delay = config.strategy.reconnectDelayMs || 10000;
-  console.log(`[Auto-Reconnect] Reconnecting in ${delay / 1000} seconds...`);
+  setTimeoutTracked(fn, delay) {
+    const t = setTimeout(() => {
+      botStorage.run(this, fn);
+    }, delay);
+    this.activeTimeouts.push(t);
+    return t;
+  }
 
-  setTimeout(() => {
-    isReconnecting = false;
-    createBot();
-  }, delay);
-}
+  clearAllTimeouts() {
+    for (const t of this.activeTimeouts) {
+      clearTimeout(t);
+    }
+    this.activeTimeouts = [];
+  }
 
-const dashboardController = {
-  start: async () => {
-    if (bot) return;
-    isReconnecting = false;
-    createBot();
-  },
-  stop: async () => {
-    isReconnecting = true; // prevent auto-reconnect
-    clearAllTimeouts();
-    if (miner) miner.stop();
-    if (mobCombat) mobCombat.stop();
-    if (bot) {
-      bot.quit();
-      bot = null;
+  start() {
+    if (this.bot) return;
+    this.isReconnecting = false;
+    botStorage.run(this, () => this.createBot());
+  }
+
+  stop() {
+    this.isReconnecting = true; // prevent automatic reconnect
+    this.clearAllTimeouts();
+    if (this.miner) this.miner.stop();
+    if (this.mobCombat) this.mobCombat.stop();
+    if (this.bot) {
+      try { this.bot.quit(); } catch (_) {}
+      this.bot = null;
     }
-    console.log('[System] Bot stopped via dashboard control.');
-  },
-  restart: async () => {
-    console.log('[System] Restarting bot via dashboard control...');
-    isReconnecting = true;
-    clearAllTimeouts();
-    if (miner) miner.stop();
-    if (mobCombat) mobCombat.stop();
-    if (bot) {
-      try { bot.quit(); } catch (e) {}
-      bot = null;
+    console.log(`[System] Bot ${this.username} stopped.`);
+  }
+
+  restart() {
+    console.log(`[System] Restarting bot ${this.username}...`);
+    this.stop();
+    this.setTimeoutTracked(() => {
+      this.start();
+    }, 1500);
+  }
+
+  createBot() {
+    const proxyConfig = this.config.proxy || {};
+    let agent = undefined;
+    if (proxyConfig.enabled && proxyConfig.url) {
+      try {
+        const { ProxyAgent } = require('proxy-agent');
+        agent = new ProxyAgent({ uri: proxyConfig.url });
+        console.log(`[Proxy] Routing connection through proxy: ${proxyConfig.url.replace(/:[^:]*@/, ':***@')}`);
+      } catch (e) {
+        console.error(`[Proxy Error] Failed to initialize ProxyAgent:`, e.message);
+      }
     }
-    setTimeout(() => {
-      isReconnecting = false;
-      createBot();
-    }, 1000);
-  },
-  getStatus: () => {
-    if (!bot || !bot.inventory) {
-      return { running: bot !== null, phase: bot ? 'connecting' : 'offline' };
+
+    console.log(`[System] Connecting to ${this.config.server.host}:${this.config.server.port} as ${this.username}...`);
+
+    this.bot = mineflayer.createBot({
+      host: this.config.server.host,
+      port: this.config.server.port,
+      username: this.username,
+      auth: this.config.server.auth || 'offline',
+      version: this.config.server.version || false,
+      agent: agent
+    });
+
+    this.bot.config = this.config; // Attach config reference
+
+    const profitEngine = new ProfitEngine(this.config);
+    this.inventoryManager = new InventoryManager(this.bot, profitEngine, this.config);
+    this.islandAutomator = new IslandAutomator(this.bot, this.config);
+    this.miner = new Miner(this.bot, this.inventoryManager, this.config, this.islandAutomator);
+    this.mobCombat = new MobCombat(this.bot);
+
+    this.isLoggedIn = false;
+    this.hasJoinedSubserver = false;
+    this.hasSentIslandCommand = false;
+
+    const performAuth = () => {
+      if (this.isLoggedIn || !this.config.authSystem || !this.config.authSystem.password) return;
+
+      const pass = this.config.authSystem.password;
+      const loginCmd = (this.config.authSystem.loginCommand || '/login {password}').replace(/{password}/g, pass);
+
+      console.log(`[Auth] Executing auto-login: ${loginCmd.replace(pass, '***')}`);
+      this.bot.chat(loginCmd);
+      this.isLoggedIn = true;
+    };
+
+    // 1. Initial Spawn in Server Lobby
+    this.bot.once('spawn', this.bind(() => {
+      console.log(`[System] Initial spawn in server lobby!`);
+      performAuth();
+
+      // Send subserver join command (/oneblock)
+      if (this.config.subserver && this.config.subserver.autoJoin && !this.hasJoinedSubserver) {
+        this.setTimeoutTracked(() => {
+          console.log(`[Subserver] Sending command: ${this.config.subserver.joinCommand || '/oneblock'}...`);
+          this.bot.chat(this.config.subserver.joinCommand || '/oneblock');
+          this.hasJoinedSubserver = true;
+        }, 3500);
+      }
+    }));
+
+    // Reset island state on every spawn/dimension transfer
+    this.bot.on('spawn', this.bind(() => {
+      if (this.miner) {
+        this.miner.isOnIsland = false;
+      }
+      this.hasSentIslandCommand = false;
+    }));
+
+    // 2. Helper to warp to Island and start mining once on subserver
+    const goToIslandAndMine = () => {
+      if (this.hasSentIslandCommand) return;
+      this.hasSentIslandCommand = true;
+
+      console.log(`[Island] Bot is on subserver! Waiting 3s then sending island command: ${this.config.island ? this.config.island.createCommand : '/is'}...`);
+      this.setTimeoutTracked(() => {
+        this.bot.chat(this.config.island ? this.config.island.createCommand : '/is');
+
+        // Auto-detect OneBlock position and initiate mining loop
+        this.setTimeoutTracked(() => {
+          if (this.miner) {
+            const detectedPos = this.islandAutomator.autoDetectOneBlock();
+            if (detectedPos) {
+              this.miner.setTargetPosition(detectedPos);
+            }
+            if (!this.miner.isMining) {
+              console.log(`[System] Initiating OneBlock mining loop on island...`);
+              this.miner.start();
+            }
+          }
+          // Start mob combat system
+          if (this.mobCombat) {
+            this.mobCombat.start();
+          }
+        }, 4000);
+      }, 3000);
+    };
+
+    // Event: Listen for GUI Windows (Handling OneBlock Realm Selector & Island GUIs)
+    this.bot.on('windowOpen', this.bind((window) => {
+      this.currentWindow = window;
+      const titleStr = typeof window.title === 'string' ? window.title : JSON.stringify(window.title || '');
+      console.log(`[GUI Window Opened] Title: "${titleStr}" | Slots: ${window.slots.length}`);
+      
+      // Pass GUI window to IslandAutomator for auto-clicking target slots
+      this.islandAutomator.handleGuiWindow(window);
+    }));
+
+    this.bot.on('windowClose', this.bind(() => {
+      this.currentWindow = null;
+      console.log(`[GUI Window Closed]`);
+    }));
+
+    // Helper function to check message for auth prompts and subserver warp notices
+    const processSystemText = (text) => {
+      const lower = text.toLowerCase();
+
+      // Parse progress OneBlock
+      const progressRegex = /Progress:?\s*(\d+)%\s*\((\d+)\/(\d+)\)/i;
+      const pMatch = text.match(progressRegex);
+      if (pMatch) {
+        this.botProgress.percent = parseInt(pMatch[1], 10);
+        this.botProgress.broken = parseInt(pMatch[2], 10);
+        this.botProgress.total = parseInt(pMatch[3], 10);
+      }
+
+      // Check login prompts
+      if (!this.isLoggedIn && this.config.authSystem && this.config.authSystem.password) {
+        if (lower.includes('please login') || lower.includes('silakan login') || lower.includes('gunakan /login')) {
+          performAuth();
+        }
+      }
+
+      // Detect when successfully transferred to OneBlock subserver
+      if (lower.includes('welcome') && lower.includes('oneblock') || lower.includes('joined to alwination') || lower.includes('sending you to oneblock')) {
+        goToIslandAndMine();
+      }
+
+      // Set isOnIsland once teleport is confirmed
+      if (lower.includes('teleported to your island') || lower.includes('welcome to oneblock')) {
+        if (this.miner) {
+          this.miner.isOnIsland = true;
+          this.miner._consecutiveAirTicks = 0;
+        }
+      }
+      
+      // Detect TPA request from owner (e.g. lion3l) and auto-accept
+      const owner = this.config.server.ownerUsername || 'lion3l';
+      if ((lower.includes('requested') && lower.includes('teleport')) || lower.includes('teleport to you') || lower.includes('minta teleport') || lower.includes('tpa')) {
+        if (lower.includes(owner.toLowerCase()) || text.includes(owner)) {
+          console.log(`[TPA Auto-Accept] TPA request detected from owner "${owner}"! Executing /tpaccept...`);
+          this.bot.chat('/tpaccept');
+        }
+      }
+
+      // Detect island invite/coop/trust requests from owner and auto-accept
+      if (lower.includes('invite') || lower.includes('coop') || lower.includes('trust') || lower.includes('mengundang') || lower.includes('gabung')) {
+        if (lower.includes(owner.toLowerCase()) || text.includes(owner)) {
+          console.log(`[Island Invite] Detected island team/coop/trust request from owner "${owner}"! Accepting...`);
+          this.bot.chat('/is accept');
+          this.bot.chat('/is coop accept');
+          this.bot.chat('/is team accept');
+          this.bot.chat('/is trust accept');
+        }
+      }
+
+      // Detect private messages to the bot
+      if (lower.includes('-> me') || lower.includes('whispers to you') || lower.includes('membisikkan kepada anda')) {
+        if (lower.includes(this.bot.username.toLowerCase())) return;
+        
+        const replies = ['ya?', 'oi', 'apa?', 'kenapa?', 'bentar', 'ada apa?'];
+        const randomReply = replies[Math.floor(Math.random() * replies.length)];
+        const delay = 1500 + Math.floor(Math.random() * 2000);
+        
+        console.log(`[Conversational Auto-Reply] PM detected. Scheduling reply "${randomReply}" in ${delay}ms...`);
+        this.setTimeoutTracked(() => {
+          try {
+            this.bot.chat(randomReply);
+          } catch (e) {
+            // Ignore chat exceptions
+          }
+        }, delay);
+      }
+    };
+
+    // Event: Listen for player chat messages
+    this.bot.on('chat', this.bind((username, message) => {
+      if (username === this.bot.username) return;
+      console.log(`[Chat] <${username}> ${message}`);
+
+      processSystemText(message);
+
+      // Conversational Auto-Reply to chat mentions
+      const lowerMsg = message.toLowerCase();
+      const botName = this.bot.username.toLowerCase();
+      if (lowerMsg.includes('bagas') || lowerMsg.includes('ganteng') || lowerMsg.includes(botName)) {
+        if (message.startsWith('!')) return;
+
+        const replies = ['ya?', 'oi', 'apa?', 'kenapa?', 'bentar', 'ada apa?'];
+        const randomReply = replies[Math.floor(Math.random() * replies.length)];
+        const delay = 1500 + Math.floor(Math.random() * 2000);
+        
+        console.log(`[Conversational Auto-Reply] Chat mentioned bot. Scheduling reply "${randomReply}" in ${delay}ms...`);
+        this.setTimeoutTracked(() => {
+          try {
+            this.bot.chat(randomReply);
+          } catch (e) {
+            // Ignore chat exceptions
+          }
+        }, delay);
+      }
+
+      // Remote Control Commands from Owner Player or Master
+      const owner = this.config.server.ownerUsername || this.config.server.username;
+      if (username === owner || message.startsWith('!')) {
+        this.handleRemoteCommand(message);
+      }
+    }));
+
+    // Event: System messages (Action bar / Title / Server announcements)
+    this.bot.on('message', this.bind((jsonMsg) => {
+      const text = jsonMsg.toString().trim();
+      if (text) {
+        console.log(`[Server System] ${text}`);
+        processSystemText(text);
+      }
+    }));
+
+    // Event: Bot died - auto respawn and return to island
+    this.bot.on('death', this.bind(() => {
+      console.warn(`[System] Bot died! Auto-respawning...`);
+      if (this.miner) this.miner.stop();
+      if (this.mobCombat) this.mobCombat.stop();
+
+      // Manually clear Mineflayer's inventory cache on death to prevent desync
+      try {
+        if (this.bot.inventory && this.bot.inventory.slots) {
+          for (let i = 0; i < this.bot.inventory.slots.length; i++) {
+            this.bot.inventory.slots[i] = null;
+          }
+        }
+        this.bot.heldItem = null;
+      } catch (e) {
+        console.warn(`[System Warning] Failed to clear inventory cache on death: ${e.message}`);
+      }
+
+      this.setTimeoutTracked(() => {
+        try {
+          this.bot.respawn();
+        } catch (e) {}
+        // Give server 2s to teleport after respawn, then go back to island
+        this.setTimeoutTracked(() => {
+          console.log(`[System] Post-death: sending /back then restarting island routine...`);
+          this.bot.chat('/back');
+          this.hasSentIslandCommand = false;
+          this.setTimeoutTracked(() => {
+            goToIslandAndMine();
+          }, 3000);
+        }, 2000);
+      }, 1000);
+    }));
+
+    // Auto-eat food when hunger drops below 16 (80%)
+    this.bot.on('health', this.bind(() => {
+      try {
+        if (this.bot.food < 16) {
+          const foods = this.bot.inventory.items().filter(item => {
+            const n = item.name;
+            return n.includes('bread') || n.includes('cooked') || n.includes('apple') ||
+                   n.includes('carrot') || n.includes('potato') || n.includes('chicken') ||
+                   n.includes('beef') || n.includes('porkchop') || n.includes('mutton') ||
+                   n.includes('salmon') || n.includes('cod') || n.includes('rabbit') ||
+                   n.includes('melon_slice') || n.includes('sweet_berries') || n.includes('mushroom_stew');
+          });
+          if (foods.length > 0) {
+            this.bot.equip(foods[0], 'hand').then(() => {
+              this.bot.consume().catch(() => {});
+            }).catch(() => {});
+          }
+        }
+      } catch (e) {}
+    }));
+
+    // Event: Kicked or Disconnected
+    this.bot.on('kicked', this.bind((reason) => {
+      console.warn(`[System] Kicked from server. Reason:`, reason);
+    }));
+
+    this.bot.on('end', this.bind(() => {
+      console.warn(`[System] Connection ended.`);
+      if (this.miner) this.miner.stop();
+      if (this.mobCombat) this.mobCombat.stop();
+      this.scheduleReconnect();
+    }));
+
+    this.bot.on('error', this.bind((err) => {
+      console.error(`[System Error] Connection error:`, err.message);
+    }));
+  }
+
+  handleRemoteCommand(message) {
+    const parts = message.trim().split(' ');
+    const cmd = parts[0].toLowerCase();
+    const arg = parts.slice(1).join(' ');
+
+    switch (cmd) {
+      case '!cmd':
+      case '!run':
+        if (arg) {
+          console.log(`[Remote Control] Executing in-game command: ${arg}`);
+          this.bot.chat(arg);
+        }
+        break;
+
+      case '!is':
+        console.log(`[Remote Control] Executing /is command...`);
+        this.bot.chat('/is');
+        break;
+
+      case '!start':
+        console.log(`[Remote Control] Starting miner loop...`);
+        if (this.islandAutomator) {
+          const pos = this.islandAutomator.autoDetectOneBlock();
+          if (pos) this.miner.setTargetPosition(pos);
+        }
+        this.miner.start();
+        break;
+
+      case '!stop':
+        console.log(`[Remote Control] Stopping miner loop...`);
+        this.miner.stop();
+        break;
+
+      case '!sell':
+        console.log(`[Remote Control] Triggering sell routine...`);
+        this.inventoryManager.processInventory();
+        break;
+
+      case '!click':
+        const slot = parseInt(parts[1], 10);
+        if (this.currentWindow && !isNaN(slot)) {
+          console.log(`[Remote Control] Clicking GUI Slot ${slot}...`);
+          this.bot.clickWindow(slot, 0, 0);
+        } else {
+          console.log(`[Remote Control] No GUI window open or invalid slot.`);
+        }
+        break;
+
+      case '!status':
+        const fullness = this.inventoryManager ? this.inventoryManager.getInventoryFullness().toFixed(1) : 0;
+        console.log(`[Status] Mining: ${this.miner.isMining} | Target Pos: (${this.miner.oneblockPos.x}, ${this.miner.oneblockPos.y}, ${this.miner.oneblockPos.z}) | Inv Fullness: ${fullness}%`);
+        break;
     }
-    const fullness = inventoryManager ? inventoryManager.getInventoryFullness() : 0;
-    const items = bot.inventory.items();
+  }
+
+  scheduleReconnect() {
+    if (this.isReconnecting) return;
+    this.isReconnecting = true;
+
+    // Clean up existing bot socket connection
+    if (this.bot) {
+      try {
+        console.log(`[Auto-Reconnect] Closing old bot connection...`);
+        this.bot.quit();
+      } catch (e) {}
+      this.bot = null;
+    }
+
+    this.clearAllTimeouts();
+
+    const delay = this.config.strategy.reconnectDelayMs || 10000;
+    console.log(`[Auto-Reconnect] Reconnecting in ${delay / 1000} seconds...`);
+
+    this.setTimeoutTracked(() => {
+      this.isReconnecting = false;
+      this.createBot();
+    }, delay);
+  }
+
+  getStatus() {
+    if (!this.bot || !this.bot.inventory) {
+      return {
+        username: this.username,
+        running: this.bot !== null,
+        phase: this.bot ? 'connecting' : 'offline',
+        health: null,
+        food: null,
+        progress: this.botProgress,
+        inventory: null
+      };
+    }
+    const fullness = this.inventoryManager ? this.inventoryManager.getInventoryFullness() : 0;
+    const items = this.bot.inventory.items();
     
     // Build slot-by-slot inventory list for UI
     const itemsList = [];
-    if (bot.inventory && bot.inventory.slots) {
-      for (let slot = 0; slot < bot.inventory.slots.length; slot++) {
-        const item = bot.inventory.slots[slot];
+    if (this.bot.inventory && this.bot.inventory.slots) {
+      for (let slot = 0; slot < this.bot.inventory.slots.length; slot++) {
+        const item = this.bot.inventory.slots[slot];
         if (item) {
-          // Skip armor slots (5-8) and offhand (45) if you want clean main inventory,
-          // but showing everything is generally better or we can show slot type.
           itemsList.push({
             slot: slot,
             name: item.name,
@@ -556,41 +635,43 @@ const dashboardController = {
 
     return {
       running: true,
-      username: bot.username,
-      phase: miner && miner.isMining ? 'mining' : 'idle',
-      health: bot.health,
-      food: bot.food,
-      progress: botProgress,
+      username: this.username,
+      phase: this.miner && this.miner.isMining ? 'mining' : 'idle',
+      health: this.bot.health,
+      food: this.bot.food,
+      progress: this.botProgress,
       inventory: {
         used: items.length,
         percent: fullness,
         items: itemsList
       }
     };
-  },
-  dropItem: async (slot) => {
-    if (!bot) throw new Error('Bot is offline');
-    const item = bot.inventory.slots[slot];
+  }
+
+  async dropItem(slot) {
+    if (!this.bot) throw new Error('Bot is offline');
+    const item = this.bot.inventory.slots[slot];
     if (!item) throw new Error('No item in slot ' + slot);
     
     // Close any open GUI windows first to return inventory to normal state
-    if (bot.currentWindow) {
+    if (this.bot.currentWindow) {
       try {
-        bot.closeWindow(bot.currentWindow);
+        this.bot.closeWindow(this.bot.currentWindow);
         await new Promise(resolve => setTimeout(resolve, 300));
       } catch (e) {}
     }
 
-    await bot.tossStack(item);
+    await this.bot.tossStack(item);
     console.log(`[Inventory] Dropped stack of ${item.name} from slot ${slot} via dashboard.`);
-  },
-  detectCoordinates: async () => {
-    if (!bot) throw new Error('Bot is offline');
+  }
+
+  async detectCoordinates() {
+    if (!this.bot) throw new Error('Bot is offline');
     
     // 1. Detect OneBlock Pos mathematically
     let oneblock = { x: 0, y: 99, z: 0 };
-    if (islandAutomator) {
-      const pos = islandAutomator.autoDetectOneBlock();
+    if (this.islandAutomator) {
+      const pos = this.islandAutomator.autoDetectOneBlock();
       if (pos) {
         oneblock = { x: pos.x, y: pos.y, z: pos.z };
       }
@@ -598,8 +679,8 @@ const dashboardController = {
     
     // 2. Scan for chest blocks within 8 blocks of bot
     let chest = { x: 0, y: 0, z: 0 };
-    if (bot.findBlock) {
-      const chestBlock = bot.findBlock({
+    if (this.bot.findBlock) {
+      const chestBlock = this.bot.findBlock({
         matching: (block) => ['chest', 'trapped_chest', 'barrel', 'shulker_box'].includes(block.name),
         maxDistance: 8
       });
@@ -614,25 +695,148 @@ const dashboardController = {
     
     console.log(`[Web API] Coordinates auto-detected. OneBlock: (${oneblock.x}, ${oneblock.y}, ${oneblock.z}), Chest: (${chest.x}, ${chest.y}, ${chest.z})`);
     return { oneblock, chest };
-  },
-  sendChat: async (message) => {
-    if (!bot) throw new Error('Bot is offline');
-    bot.chat(message);
+  }
+
+  async sendChat(message) {
+    if (!this.bot) throw new Error('Bot is offline');
+    this.bot.chat(message);
     console.log(`[Web Chat] Sent: "${message}"`);
-  },
-  warpToIsland: async () => {
-    if (!bot) throw new Error('Bot is offline');
-    bot.chat('/is');
+  }
+
+  async warpToIsland() {
+    if (!this.bot) throw new Error('Bot is offline');
+    this.bot.chat('/is');
     console.log(`[Web Action] Forced teleport back to island (/is)`);
+  }
+}
+
+/**
+ * Synchronize Bot Instances based on the current configuration file values
+ */
+function syncBotsFromConfig() {
+  const botList = getActiveBotList();
+  
+  // 1. Stop any running bots that are no longer in the enabled bot list
+  const currentEnabledUsernames = new Set(
+    botList.filter(b => b.enabled !== false).map(b => b.username)
+  );
+  
+  for (const [username, inst] of activeBotsMap.entries()) {
+    if (!currentEnabledUsernames.has(username)) {
+      console.log(`[System] Stopping disabled/removed bot: ${username}`);
+      inst.stop();
+      activeBotsMap.delete(username);
+    }
+  }
+  
+  // 2. Start or update remaining bots
+  for (const botCfg of botList) {
+    if (botCfg.enabled === false) continue;
+    
+    const username = botCfg.username;
+    const existingInst = activeBotsMap.get(username);
+    
+    if (!existingInst) {
+      console.log(`[System] Starting newly enabled bot: ${username}`);
+      const mergedConfig = mergeBotConfig(botCfg);
+      const inst = new BotInstance(mergedConfig, activeBotsMap.size);
+      activeBotsMap.set(username, inst);
+      inst.start();
+    } else {
+      // Check if proxy or password configuration changed
+      const oldProxyUrl = existingInst.config.proxy ? existingInst.config.proxy.url : '';
+      const oldProxyEnabled = existingInst.config.proxy ? existingInst.config.proxy.enabled : false;
+      const newProxyUrl = botCfg.proxy ? botCfg.proxy.url : '';
+      const newProxyEnabled = botCfg.proxy ? botCfg.proxy.enabled : false;
+      const oldPass = existingInst.config.authSystem.password || '';
+      const newPass = botCfg.password || config.authSystem.password || '';
+      
+      const proxyChanged = (oldProxyUrl !== newProxyUrl) || (oldProxyEnabled !== newProxyEnabled);
+      const passChanged = oldPass !== newPass;
+      
+      if (proxyChanged || passChanged) {
+        console.log(`[System] Config changed for bot ${username}. Restarting bot...`);
+        existingInst.stop();
+        const mergedConfig = mergeBotConfig(botCfg);
+        const inst = new BotInstance(mergedConfig, existingInst.index);
+        activeBotsMap.set(username, inst);
+        inst.start();
+      } else {
+        // Just update config references in memory
+        const mergedConfig = mergeBotConfig(botCfg);
+        existingInst.config = mergedConfig;
+        if (existingInst.miner) existingInst.miner.config = mergedConfig;
+        if (existingInst.inventoryManager) existingInst.inventoryManager.config = mergedConfig;
+        if (existingInst.islandAutomator) existingInst.islandAutomator.config = mergedConfig;
+      }
+    }
+  }
+}
+
+// Wire up the controller endpoints for the web server
+const dashboardController = {
+  start: async (username) => {
+    if (username) {
+      const botInst = activeBotsMap.get(username);
+      if (botInst) botInst.start();
+    } else {
+      syncBotsFromConfig(); // restarts/starts all enabled bots
+    }
+  },
+  stop: async (username) => {
+    if (username) {
+      const botInst = activeBotsMap.get(username);
+      if (botInst) botInst.stop();
+    } else {
+      for (const inst of activeBotsMap.values()) {
+        inst.stop();
+      }
+    }
+  },
+  restart: async (username) => {
+    if (username) {
+      const botInst = activeBotsMap.get(username);
+      if (botInst) botInst.restart();
+    } else {
+      for (const inst of activeBotsMap.values()) {
+        inst.restart();
+      }
+    }
+  },
+  getStatus: () => {
+    const statuses = [];
+    for (const inst of activeBotsMap.values()) {
+      statuses.push(inst.getStatus());
+    }
+    return { bots: statuses };
+  },
+  dropItem: async (username, slot) => {
+    const botInst = activeBotsMap.get(username);
+    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    await botInst.dropItem(slot);
+  },
+  detectCoordinates: async (username) => {
+    const botInst = activeBotsMap.get(username);
+    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    return await botInst.detectCoordinates();
+  },
+  sendChat: async (username, message) => {
+    const botInst = activeBotsMap.get(username);
+    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    await botInst.sendChat(message);
+  },
+  warpToIsland: async (username) => {
+    const botInst = activeBotsMap.get(username);
+    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    await botInst.warpToIsland();
   },
   updateConfig: (newConfig) => {
-    // Mutate the keys of the existing global config object so that all modules
-    // holding its reference (like Miner, InventoryManager, etc.) see updates instantly.
     for (const key in config) {
       delete config[key];
     }
     Object.assign(config, newConfig);
-    console.log('[System] Config in memory dynamically updated. Toggles applied instantly!');
+    console.log('[System] Config in memory dynamically updated. Syncing bots...');
+    syncBotsFromConfig();
   }
 };
 
@@ -648,5 +852,5 @@ process.on('unhandledRejection', (reason, promise) => {
   console.error('[Unhandled Rejection]', reason);
 });
 
-// Start bot
-createBot();
+// Initialize and start bots on boot
+syncBotsFromConfig();

@@ -9,6 +9,7 @@
   "dependencies": {
     "express": "^5.2.1",
     "mineflayer": "^4.20.1",
+    "proxy-agent": "^8.0.2",
     "vec3": "^0.1.10"
   },
   "keywords": [

@@ -23,6 +23,9 @@
     <a href="#section-overview"  class="nav-item active" data-section="overview">
       <span class="nav-icon">📊</span><span class="nav-label">Overview</span>
     </a>
+    <a href="#section-bots"      class="nav-item" data-section="bots">
+      <span class="nav-icon">🤖</span><span class="nav-label">Kelola Bot</span>
+    </a>
     <a href="#section-features"  class="nav-item" data-section="features">
       <span class="nav-icon">⚡</span><span class="nav-label">Fitur</span>
     </a>
@@ -56,6 +59,12 @@
     <button class="menu-btn" id="menu-btn" aria-label="Toggle menu">☰</button>
     <h1 class="page-title" id="page-title">Overview</h1>
     <div class="topbar-right">
+      <div class="bot-selector-wrap" style="margin-right: 15px; display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 0.85rem; color: var(--text-secondary);">Bot:</span>
+        <select id="active-bot-select" class="select-input" onchange="App.selectBot(this.value)" style="padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; width: 140px;">
+          <!-- Dinamis -->
+        </select>
+      </div>
       <div class="conn-indicator" id="conn-indicator" title="Koneksi ke server">
         <span class="conn-dot" id="conn-dot"></span>
         <span id="conn-text">Menghubungkan...</span>
@@ -133,6 +142,71 @@
 
   </section>
 
+  <!-- ══════════════ SECTION: BOTS (KELOLA BOT) ══════════════ -->
+  <section class="section" id="section-bots">
+    <div class="glass-card">
+      <div class="card-title-row">
+        <h2 class="card-title">🤖 Kelola Bot (Multi-Bot)</h2>
+        <button class="btn btn-ghost btn-sm" onclick="App.showAddBotForm()">+ Tambah Bot</button>
+      </div>
+      <p class="card-desc">Daftar bot yang dikonfigurasi. Anda dapat menghidupkan/mematikan bot individual dan mengatur proxy mereka.</p>
+      
+      <div class="pricing-table-wrap">
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Status Proxy</th>
+              <th>Status Bot</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="bots-tbody">
+            <tr><td colspan="4" class="table-loading">Memuat data bot...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Form Add/Edit Bot -->
+    <div class="glass-card" id="bot-form-card" style="margin-top: 20px; display: none;">
+      <h2 class="card-title" id="bot-form-title">👤 Tambah Bot Baru</h2>
+      <form id="bot-form" onsubmit="return false;" style="margin-top: 15px;">
+        <input type="hidden" id="bot-form-index" value="-1" />
+        <div class="form-row">
+          <div class="form-group">
+            <label for="bot-form-username">Username Bot</label>
+            <input type="text" id="bot-form-username" placeholder="BagasGanteng67" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+          </div>
+          <div class="form-group">
+            <label for="bot-form-password">Password (Opsional)</label>
+            <input type="password" id="bot-form-password" placeholder="Biarkan kosong untuk default global" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+          </div>
+        </div>
+        
+        <div class="form-group-title">🔒 Pengaturan Proxy (Khusus Bot Ini)</div>
+        <div class="form-row">
+          <div class="form-group" style="flex: 0 0 150px;">
+            <label for="bot-form-proxy-enabled">Gunakan Proxy</label>
+            <select id="bot-form-proxy-enabled" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;">
+              <option value="false">Nonaktif</option>
+              <option value="true">Aktif</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="bot-form-proxy-url">Proxy URL (SOCKS5 / HTTP)</label>
+            <input type="text" id="bot-form-proxy-url" placeholder="socks5://username:password@ip:port" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+          </div>
+        </div>
+
+        <div class="form-actions" style="margin-top: 20px;">
+          <button type="button" class="btn btn-primary" onclick="App.saveBotForm()">💾 Simpan Bot</button>
+          <button type="button" class="btn btn-ghost" onclick="App.hideBotForm()">Batal</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
   <!-- ══════════════ SECTION: FEATURES ══════════════ -->
   <section class="section" id="section-features">
     <div class="glass-card">
@@ -193,6 +267,21 @@
           </div>
         </div>
 
+        <div class="form-group-title">🔒 Proxy Server (Global Default)</div>
+        <div class="form-row">
+          <div class="form-group" style="flex: 0 0 150px;">
+            <label for="cfg-proxy-enabled">Gunakan Proxy</label>
+            <select id="cfg-proxy-enabled" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;">
+              <option value="false">Nonaktif</option>
+              <option value="true">Aktif</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cfg-proxy-url">Proxy URL (SOCKS5 / HTTP)</label>
+            <input type="text" id="cfg-proxy-url" placeholder="socks5://username:password@ip:port" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+          </div>
+        </div>
+
         <div class="form-group-title">⛏ Strategi Mining</div>
         <div class="form-row">
           <div class="form-group form-group-sm">
@@ -243,6 +332,30 @@
           <div class="form-group form-group-sm">
             <label for="cfg-chest-z">Z</label>
             <input type="number" id="cfg-chest-z" />
+          </div>
+        </div>
+
+        <div class="form-group-title">🪨 Koordinat Target Cobble Gen (Manual)</div>
+        <div class="form-row">
+          <div class="form-group" style="width: 100%;">
+            <label for="cfg-cobgen-list">Koordinat (Format: X,Y,Z atau X,Y,Z; X,Y,Z untuk banyak block)</label>
+            <input type="text" id="cfg-cobgen-list" placeholder="Contoh: 0,60,0 atau 0,60,0; 0,60,-1" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+          </div>
+        </div>
+
+        <div class="form-group-title">🚶 Koordinat Berdiri Bot (Manual)</div>
+        <div class="form-row">
+          <div class="form-group form-group-sm">
+            <label for="cfg-stand-x">X</label>
+            <input type="number" id="cfg-stand-x" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-stand-y">Y</label>
+            <input type="number" id="cfg-stand-y" />
+          </div>
+          <div class="form-group form-group-sm">
+            <label for="cfg-stand-z">Z</label>
+            <input type="number" id="cfg-stand-z" />
           </div>
         </div>
 

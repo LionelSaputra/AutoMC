@@ -1,6 +1,7 @@
 /**
  * MC Bot Web Dashboard - Express API Server
  * Provides REST API + SSE log streaming for the web dashboard.
+ * Modified to support multi-bot operations.
  */
 
 const express = require('express');
@@ -23,8 +24,8 @@ let _botController = null;
 /**
  * Append a log entry to the buffer and push to all SSE clients.
  */
-function appendLog(text) {
-  const entry = { ts: Date.now(), text };
+function appendLog(text, botName = null) {
+  const entry = { ts: Date.now(), text, botName };
   logBuffer.push(entry);
   if (logBuffer.length > LOG_BUFFER_MAX) logBuffer.shift();
   for (const client of sseClients) {
@@ -52,15 +53,16 @@ app.use(express.static(PUBLIC_DIR, {
 
 // ── API: Status ───────────────────────────────────────────────────────────────
 app.get('/api/status', (req, res) => {
-  const status = _botController ? _botController.getStatus() : { running: false, phase: 'offline' };
+  const status = _botController ? _botController.getStatus() : { bots: [] };
   res.json(status);
 });
 
 // ── API: Bot Control ──────────────────────────────────────────────────────────
 app.post('/api/start', async (req, res) => {
   if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const username = req.body.username || req.query.username;
   try {
-    await _botController.start();
+    await _botController.start(username);
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -69,8 +71,9 @@ app.post('/api/start', async (req, res) => {
 
 app.post('/api/stop', async (req, res) => {
   if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const username = req.body.username || req.query.username;
   try {
-    await _botController.stop();
+    await _botController.stop(username);
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -79,8 +82,9 @@ app.post('/api/stop', async (req, res) => {
 
 app.post('/api/restart', async (req, res) => {
   if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const username = req.body.username || req.query.username;
   try {
-    await _botController.restart();
+    await _botController.restart(username);
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -88,37 +92,35 @@ app.post('/api/restart', async (req, res) => {
 });
 
 app.post('/api/inventory/drop', async (req, res) => {
-  console.log(`[Web API] Received drop request, body:`, req.body);
-  if (!_botController) {
-    console.error(`[Web API Error] Bot controller not initialized`);
-    return res.status(503).json({ error: 'Bot controller not initialized' });
-  }
-  const { slot } = req.body;
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const { username, slot } = req.body;
   if (slot === undefined || isNaN(slot)) {
-    console.error(`[Web API Error] Invalid slot received:`, slot);
     return res.status(400).json({ error: 'Invalid or missing slot index' });
+  }
+  if (!username) {
+    return res.status(400).json({ error: 'Missing username parameter' });
   }
   try {
     if (typeof _botController.dropItem === 'function') {
-      console.log(`[Web API] Calling dropItem for slot:`, slot);
-      await _botController.dropItem(parseInt(slot, 10));
-      console.log(`[Web API] dropItem completed successfully for slot:`, slot);
+      await _botController.dropItem(username, parseInt(slot, 10));
       res.json({ ok: true });
     } else {
-      console.error(`[Web API Error] Drop command not supported by bot`);
       res.status(501).json({ error: 'Drop command not supported by bot' });
     }
   } catch (e) {
-    console.error(`[Web API Error] Exception during dropItem for slot ${slot}:`, e.message, e.stack);
     res.status(500).json({ error: e.message });
   }
 });
 
 app.get('/api/detect-coordinates', async (req, res) => {
   if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const username = req.query.username || req.body.username;
+  if (!username) {
+    return res.status(400).json({ error: 'Missing username parameter' });
+  }
   try {
     if (typeof _botController.detectCoordinates === 'function') {
-      const coords = await _botController.detectCoordinates();
+      const coords = await _botController.detectCoordinates(username);
       res.json(coords);
     } else {
       res.status(501).json({ error: 'Coordinate detection not supported by bot' });
@@ -130,11 +132,12 @@ app.get('/api/detect-coordinates', async (req, res) => {
 
 app.post('/api/chat', async (req, res) => {
   if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
-  const { message } = req.body;
+  const { username, message } = req.body;
   if (!message) return res.status(400).json({ error: 'Missing message content' });
+  if (!username) return res.status(400).json({ error: 'Missing username' });
   try {
     if (typeof _botController.sendChat === 'function') {
-      await _botController.sendChat(message);
+      await _botController.sendChat(username, message);
       res.json({ ok: true });
     } else {
       res.status(501).json({ error: 'Chat sending not supported' });
@@ -146,9 +149,11 @@ app.post('/api/chat', async (req, res) => {
 
 app.post('/api/action/warp', async (req, res) => {
   if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const username = req.body.username || req.query.username;
+  if (!username) return res.status(400).json({ error: 'Missing username parameter' });
   try {
     if (typeof _botController.warpToIsland === 'function') {
-      await _botController.warpToIsland();
+      await _botController.warpToIsland(username);
       res.json({ ok: true });
     } else {
       res.status(501).json({ error: 'Warp not supported' });

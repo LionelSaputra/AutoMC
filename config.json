@@ -36,15 +36,15 @@
     ]
   },
   "oneblock": {
-    "x": 0,
-    "y": 60,
-    "z": 0
+    "x": 159000,
+    "y": 99,
+    "z": -78000
   },
   "chest": {
     "enabled": false,
-    "x": 1,
-    "y": 60,
-    "z": 0
+    "x": 159004,
+    "y": 97,
+    "z": -78002
   },
   "sellCommands": [
     "/sellitem all",
@@ -53,21 +53,44 @@
   ],
   "strategy": {
     "mode": "HYBRID",
-    "farmMode": "ONEBLOCK",
+    "farmMode": "COBBLE_GEN",
     "inventoryFullnessThresholdPercent": 80,
     "reconnectDelayMs": 10000,
-    "miningDelayMs": 150,
+    "miningDelayMs": 50,
     "randomMiningDelay": true,
-    "minMiningDelayMs": 120,
-    "maxMiningDelayMs": 320,
-    "autoBreak": false,
+    "minMiningDelayMs": 30,
+    "maxMiningDelayMs": 80,
+    "autoBreak": true,
     "autoCollect": false,
     "autoEat": true,
     "autoCombat": true,
     "autoSell": false,
     "autoCraft": false,
     "autoPlace": false,
-    "autoSmelt": false
+    "autoSmelt": false,
+    "bypassIsOnIslandCheck": true,
+    "cobbleGenCoords": [
+      {
+        "x": 159005,
+        "y": 100,
+        "z": -78001
+      },
+      {
+        "x": 159006,
+        "y": 100,
+        "z": -78001
+      },
+      {
+        "x": 159007,
+        "y": 100,
+        "z": -78001
+      }
+    ],
+    "minerStandCoords": {
+      "x": 159003,
+      "y": 99,
+      "z": -78001
+    }
   },
   "pricing": {
     "dirt": {
@@ -318,5 +341,9 @@
       "outputCount": 1,
       "processedSellPrice": 4.5
     }
+  },
+  "proxy": {
+    "enabled": false,
+    "url": "socks5://username:password@ip:port"
   }
 }
