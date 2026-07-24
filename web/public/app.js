@@ -284,9 +284,9 @@ const App = {
       const toolName = tool.name.replace(/_/g, ' ');
       toolLabel.innerText = 'Durability ' + toolName.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
-      if (tool.durability !== null && tool.maxDurability) {
-        const pct = (tool.durability / tool.maxDurability) * 100;
-        toolDurVal.innerText = `${tool.durability}/${tool.maxDurability}`;
+      if (tool.totalDurability !== null && tool.totalMaxDurability) {
+        const pct = (tool.totalDurability / tool.totalMaxDurability) * 100;
+        toolDurVal.innerText = `${tool.totalDurability}/${tool.totalMaxDurability} (${tool.toolCount} buah)`;
         toolDurBar.style.width = `${pct}%`;
         
         if (pct > 50) {

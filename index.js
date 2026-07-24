@@ -184,10 +184,8 @@ class BotInstance {
     this.hasSentIslandCommand = false;
 
     // Durability tracking context
-    this.lastHeldItemName = null;
-    this.lastDurability = null;
-    this.lastDurabilityTime = null;
-    this.durabilityDropRate = 0;
+    this.durabilityHistory = [];
+    this.lastToolType = null;
   }
 
   // Wrapper to execute callback within AsyncLocalStorage store context
@@ -648,50 +646,74 @@ class BotInstance {
     }
 
     const held = this.bot.heldItem;
+    let toolType = null;
+    if (held && held.name.endsWith('_pickaxe')) toolType = 'pickaxe';
+    else if (held && held.name.endsWith('_axe')) toolType = 'axe';
+    else if (held && held.name.endsWith('_shovel')) toolType = 'shovel';
+
     let toolDurability = null;
     let toolMax = null;
+    let totalDurability = null;
+    let totalMaxDurability = null;
+    let toolCount = 0;
     let timeRemainingStr = 'Idle / Tidak menambang';
 
     if (held && toolMaxDurabilities[held.name]) {
       toolMax = toolMaxDurabilities[held.name];
       const damage = (held.durabilityUsed !== undefined) ? held.durabilityUsed : ((held.damage !== undefined) ? held.damage : 0);
-      const remaining = Math.max(0, toolMax - damage);
-      toolDurability = remaining;
+      toolDurability = Math.max(0, toolMax - damage);
 
-      const now = Date.now();
-      if (this.lastHeldItemName === held.name && this.lastDurability !== null && this.lastDurabilityTime !== null) {
-        const timeDiffSeconds = (now - this.lastDurabilityTime) / 1000;
-        const durDiff = this.lastDurability - remaining;
-
-        if (durDiff > 0 && timeDiffSeconds > 0) {
-          const instantRate = durDiff / timeDiffSeconds;
-          if (this.durabilityDropRate === 0) {
-            this.durabilityDropRate = instantRate;
-          } else {
-            this.durabilityDropRate = this.durabilityDropRate * 0.8 + instantRate * 0.2;
-          }
-          this.lastDurability = remaining;
-          this.lastDurabilityTime = now;
-        } else if (durDiff < 0) {
-          this.lastDurability = remaining;
-          this.lastDurabilityTime = now;
-          this.durabilityDropRate = 0;
-        } else {
-          if (now - this.lastDurabilityTime > 8000) {
-            this.durabilityDropRate = this.durabilityDropRate * 0.9;
-            if (this.durabilityDropRate < 0.05) this.durabilityDropRate = 0;
+      if (toolType) {
+        totalDurability = 0;
+        totalMaxDurability = 0;
+        toolCount = 0;
+        const slots = this.bot.inventory.slots;
+        for (const item of slots) {
+          if (item && item.name.endsWith(`_${toolType}`) && toolMaxDurabilities[item.name]) {
+            const max = toolMaxDurabilities[item.name];
+            const dmg = (item.durabilityUsed !== undefined) ? item.durabilityUsed : ((item.damage !== undefined) ? item.damage : 0);
+            totalDurability += Math.max(0, max - dmg);
+            totalMaxDurability += max;
+            toolCount++;
           }
         }
       } else {
-        this.lastHeldItemName = held.name;
-        this.lastDurability = remaining;
-        this.lastDurabilityTime = now;
-        this.durabilityDropRate = 0;
+        totalDurability = toolDurability;
+        totalMaxDurability = toolMax;
+        toolCount = 1;
       }
 
-      if (this.durabilityDropRate > 0) {
-        const secondsRemaining = remaining / this.durabilityDropRate;
-        if (secondsRemaining > 3600) {
+      const now = Date.now();
+      if (this.lastToolType !== toolType) {
+        this.durabilityHistory = [];
+        this.lastToolType = toolType;
+      }
+
+      // Add current reading to rolling history
+      this.durabilityHistory.push({ time: now, durability: totalDurability });
+
+      // Keep only entries from the last 30 seconds
+      this.durabilityHistory = this.durabilityHistory.filter(h => now - h.time <= 30000);
+
+      let rate = 0;
+      if (this.durabilityHistory.length > 2) {
+        const oldest = this.durabilityHistory[0];
+        const current = this.durabilityHistory[this.durabilityHistory.length - 1];
+        const timeDiffSeconds = (current.time - oldest.time) / 1000;
+        const durDiff = oldest.durability - current.durability;
+
+        if (durDiff > 0 && timeDiffSeconds > 2) {
+          rate = durDiff / timeDiffSeconds;
+        }
+      }
+
+      if (rate > 0) {
+        const secondsRemaining = totalDurability / rate;
+        if (secondsRemaining > 86400) {
+          const days = Math.floor(secondsRemaining / 86400);
+          const hrs = Math.round((secondsRemaining % 86400) / 3600);
+          timeRemainingStr = `${days} hari ${hrs} jam`;
+        } else if (secondsRemaining > 3600) {
           const hrs = Math.floor(secondsRemaining / 3600);
           const mins = Math.round((secondsRemaining % 3600) / 60);
           timeRemainingStr = `${hrs} jam ${mins} menit`;
@@ -719,6 +741,10 @@ class BotInstance {
         displayName: held.displayName || held.name,
         durability: toolDurability,
         maxDurability: toolMax,
+        totalDurability: totalDurability,
+        totalMaxDurability: totalMaxDurability,
+        toolCount: toolCount,
+        toolType: toolType || 'tool',
         timeRemaining: timeRemainingStr
       } : null,
       inventory: {
