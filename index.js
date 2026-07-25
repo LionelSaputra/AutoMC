@@ -162,6 +162,11 @@ function mergeBotConfig(botCfg) {
   if (botCfg.strategy) {
     merged.strategy = Object.assign({}, merged.strategy, botCfg.strategy);
   }
+
+  // Override floorPlacer parameters
+  if (botCfg.floorPlacer) {
+    merged.floorPlacer = Object.assign({}, merged.floorPlacer, botCfg.floorPlacer);
+  }
   
   return merged;
 }

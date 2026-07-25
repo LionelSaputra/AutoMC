@@ -181,7 +181,23 @@ const App = {
       chest: { x: cx, y: cy, z: cz }
     };
 
+    // Save to configuration object in memory
+    if (this.config) {
+      const botList = this.config.bots || [];
+      const botIdx = botList.findIndex(b => b.username === this.selectedBotUsername);
+      const targetObj = (botIdx !== -1) ? this.config.bots[botIdx] : this.config;
+      
+      if (!targetObj.floorPlacer) targetObj.floorPlacer = {};
+      targetObj.floorPlacer.radius = radius;
+      targetObj.floorPlacer.yLevel = yLevel;
+      targetObj.floorPlacer.chest = { x: cx, y: cy, z: cz };
+    }
+
     try {
+      // 1. Post permanent config to disk
+      await this.postConfig();
+
+      // 2. Configure active bot instance in-memory instantly
       const res = await fetch('/api/floor/configure', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -191,7 +207,7 @@ const App = {
       if (data.ok) {
         this.showToast('Pengaturan floor placer berhasil disimpan', 'success');
       } else {
-        this.showToast(`Gagal menyimpan pengaturan: ${data.error}`, 'error');
+        this.showToast(`Gagal menyinkronkan pengaturan ke bot aktif: ${data.error}`, 'error');
       }
     } catch (e) {
       this.showToast('Koneksi backend error', 'error');
@@ -283,6 +299,7 @@ const App = {
     }
     this.renderInventory();
     this.filterLogs();
+    this.renderFeaturesGrid();
   },
 
   // ─── CHARTS & GRAPHS ───────────────────────────────────────────────────────
@@ -951,16 +968,29 @@ const App = {
       { key: 'strategy.autoPlace', name: 'Auto Placement', desc: 'Menempatkan Chest, Furnace, dan Crafting Table secara otomatis saat dibutuhkan.' },
       { key: 'strategy.autoSmelt', name: 'Auto Smelting', desc: 'Membakar raw ores (besi, emas, tembaga) menggunakan Furnace terdekat secara otomatis.' },
       { key: 'strategy.bypassIsOnIslandCheck', name: 'Bypass Island Verification', desc: 'Langsung mulai mining tanpa menunggu status pulau terdeteksi dari chat.' },
-      { key: 'strategy.farmMode', name: 'Cobble Generator Mode', desc: 'Gunakan mode generator cobblestone/batu biasa (bukan OneBlock).' }
+      { key: 'strategy.farmMode', name: 'Cobble Generator Mode', desc: 'Gunakan mode generator cobblestone/batu biasa (bukan OneBlock).' },
+      { key: 'floorPlacer.enabled', name: 'Auto Floor Placer', desc: 'Membangun lantai/platform di sekitar OneBlock secara otomatis menggunakan blok dari chest.' }
     ];
+
+    const botList = this.config.bots || [];
+    const botIdx = botList.findIndex(b => b.username === this.selectedBotUsername);
+    const botCfg = (botIdx !== -1) ? this.config.bots[botIdx] : null;
 
     features.forEach(f => {
       let val;
+      const pathKeys = f.key.split('.');
+      
+      let currentVal = undefined;
+      if (botCfg) {
+        currentVal = pathKeys.reduce((o, i) => (o && o[i] !== undefined) ? o[i] : undefined, botCfg);
+      }
+      if (currentVal === undefined) {
+        currentVal = pathKeys.reduce((o, i) => (o && o[i] !== undefined) ? o[i] : undefined, this.config);
+      }
+
       if (f.key === 'strategy.farmMode') {
-        val = this.config.strategy.farmMode === 'COBBLE_GEN';
+        val = currentVal === 'COBBLE_GEN';
       } else {
-        const pathKeys = f.key.split('.');
-        const currentVal = pathKeys.reduce((o, i) => o[i], this.config);
         val = currentVal !== false;
       }
       
@@ -985,6 +1015,15 @@ const App = {
   async saveFeatures() {
     if (!this.config) return;
     
+    const botList = this.config.bots || [];
+    const botIdx = botList.findIndex(b => b.username === this.selectedBotUsername);
+    const targetObj = (botIdx !== -1) ? this.config.bots[botIdx] : this.config;
+    
+    if (botIdx !== -1) {
+      if (!targetObj.strategy) targetObj.strategy = {};
+      if (!targetObj.floorPlacer) targetObj.floorPlacer = {};
+    }
+
     const toggles = [
       { key: 'authSystem.autoLogin', elemId: 'feature-authSystem-autoLogin' },
       { key: 'subserver.autoJoin', elemId: 'feature-subserver-autoJoin' },
@@ -999,18 +1038,29 @@ const App = {
       { key: 'strategy.autoPlace', elemId: 'feature-strategy-autoPlace' },
       { key: 'strategy.autoSmelt', elemId: 'feature-strategy-autoSmelt' },
       { key: 'strategy.bypassIsOnIslandCheck', elemId: 'feature-strategy-bypassIsOnIslandCheck' },
-      { key: 'strategy.farmMode', elemId: 'feature-strategy-farmMode' }
+      { key: 'strategy.farmMode', elemId: 'feature-strategy-farmMode' },
+      { key: 'floorPlacer.enabled', elemId: 'feature-floorPlacer-enabled' }
     ];
 
     toggles.forEach(t => {
       const isChecked = document.getElementById(t.elemId).checked;
       
+      const pathKeys = t.key.split('.');
       if (t.key === 'strategy.farmMode') {
-        this.config.strategy.farmMode = isChecked ? 'COBBLE_GEN' : 'ONEBLOCK';
+        if (botIdx !== -1) {
+          targetObj.strategy.farmMode = isChecked ? 'COBBLE_GEN' : 'ONEBLOCK';
+        } else {
+          this.config.strategy.farmMode = isChecked ? 'COBBLE_GEN' : 'ONEBLOCK';
+        }
       } else {
-        const pathKeys = t.key.split('.');
         if (pathKeys.length === 2) {
-          this.config[pathKeys[0]][pathKeys[1]] = isChecked;
+          if (botIdx !== -1) {
+            if (!targetObj[pathKeys[0]]) targetObj[pathKeys[0]] = {};
+            targetObj[pathKeys[0]][pathKeys[1]] = isChecked;
+          } else {
+            if (!this.config[pathKeys[0]]) this.config[pathKeys[0]] = {};
+            this.config[pathKeys[0]][pathKeys[1]] = isChecked;
+          }
         }
       }
     });
