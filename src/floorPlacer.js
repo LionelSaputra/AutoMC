@@ -376,7 +376,26 @@ class FloorPlacer {
 
           // Place block against reference block
           console.log(`[FloorPlacer] Placing block at (${target.pos.x}, ${target.pos.y}, ${target.pos.z}) against ${target.ref.name}`);
-          await this.bot.placeBlock(target.ref, target.face);
+          
+          try {
+            await this.bot.placeBlock(target.ref, target.face);
+          } catch (placeErr) {
+            // Check if block was actually placed (Minecraft server placed it, but Mineflayer missed or received delayed blockUpdate event)
+            await this.sleep(250);
+            const checkBlock = this.bot.blockAt(target.pos);
+            if (
+              checkBlock && 
+              checkBlock.name !== 'air' && 
+              checkBlock.name !== 'cave_air' && 
+              checkBlock.name !== 'void_air' &&
+              checkBlock.name !== 'water' &&
+              checkBlock.name !== 'lava'
+            ) {
+              console.log(`[FloorPlacer] Block placement confirmed at (${target.pos.x}, ${target.pos.y}, ${target.pos.z}) despite warning.`);
+            } else {
+              throw placeErr; // True failure, throw to be logged below
+            }
+          }
           await this.sleep(this.getRandomDelay(280, 520));
         } catch (err) {
           console.log('[FloorPlacer Warning] Block placement failed:', err.message);
