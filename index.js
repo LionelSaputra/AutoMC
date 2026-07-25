@@ -200,6 +200,7 @@ class BotInstance {
     this.botProgress = { percent: 0, broken: 0, total: 0 };
     this.activeTimeouts = [];
     this.isLoggedIn = false;
+    this.isRegistering = false;
     this.hasJoinedSubserver = false;
     this.hasSentIslandCommand = false;
     this.forceStopped = false; // When true, prevents ALL reconnect attempts
@@ -376,7 +377,7 @@ class BotInstance {
     this.hasJoinedSubserver = false;
     this.hasSentIslandCommand = false;
 
-    const performAuth = () => {
+    const performLogin = () => {
       if (this.isLoggedIn || !this.config.authSystem || !this.config.authSystem.password) return;
 
       const pass = this.config.authSystem.password;
@@ -385,6 +386,26 @@ class BotInstance {
       console.log(`[Auth] Executing auto-login: ${loginCmd.replace(pass, '***')}`);
       this.bot.chat(loginCmd);
       this.isLoggedIn = true;
+    };
+
+    // Backwards-compatible alias
+    const performAuth = performLogin;
+
+    const performRegister = () => {
+      if (this.isLoggedIn || this.isRegistering) return;
+      if (!this.config.authSystem || !this.config.authSystem.password) return;
+
+      this.isRegistering = true;
+      const pass = this.config.authSystem.password;
+      const registerCmd = (this.config.authSystem.registerCommand || '/register {password}').replace(/{password}/g, pass);
+
+      console.log(`[Auth] New account detected! Auto-registering: ${registerCmd.replace(pass, '***')}`);
+      this.bot.chat(registerCmd);
+
+      // After registering, wait 1.5s then login
+      this.setTimeoutTracked(() => {
+        performLogin();
+      }, 1500);
     };
 
     // 1. Initial Spawn in Server Lobby
@@ -473,9 +494,23 @@ class BotInstance {
         this.botProgress.total = parseInt(pMatch[3], 10);
       }
 
-      // Check login prompts
+      // Check login & register prompts
       if (!this.isLoggedIn && this.config.authSystem && this.config.authSystem.password) {
-        if (lower.includes('please login') || lower.includes('silakan login') || lower.includes('gunakan /login')) {
+        // Detect register prompt (new account)
+        if (!this.isRegistering && (
+          lower.includes('please register') ||
+          lower.includes('silakan register') ||
+          lower.includes('gunakan /register') ||
+          lower.includes('belum terdaftar') ||
+          lower.includes('not registered') ||
+          lower.includes('you have not registered') ||
+          lower.includes('register your account') ||
+          lower.includes('/register')
+        )) {
+          performRegister();
+        }
+        // Detect login prompt (existing account)
+        else if (lower.includes('please login') || lower.includes('silakan login') || lower.includes('gunakan /login')) {
           performAuth();
         }
       }
