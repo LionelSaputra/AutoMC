@@ -495,23 +495,28 @@ class BotInstance {
       }
 
       // Check login & register prompts
-      if (!this.isLoggedIn && this.config.authSystem && this.config.authSystem.password) {
-        // Detect register prompt (new account)
-        if (!this.isRegistering && (
+      if (this.config.authSystem && this.config.authSystem.password) {
+        // Detect "not registered" response — can happen even AFTER login attempt
+        const isNotRegistered = !this.isRegistering && (
+          lower.includes('you are not registered') ||
           lower.includes('please register') ||
           lower.includes('silakan register') ||
           lower.includes('gunakan /register') ||
           lower.includes('belum terdaftar') ||
           lower.includes('not registered') ||
           lower.includes('you have not registered') ||
-          lower.includes('register your account') ||
-          lower.includes('/register')
-        )) {
+          lower.includes('register your account')
+        );
+        
+        if (isNotRegistered) {
+          // Reset login state so we can properly re-auth after registering
+          this.isLoggedIn = false;
           performRegister();
-        }
-        // Detect login prompt (existing account)
-        else if (lower.includes('please login') || lower.includes('silakan login') || lower.includes('gunakan /login')) {
-          performAuth();
+        } else if (!this.isLoggedIn && !this.isRegistering) {
+          // Detect explicit login prompt (existing account)
+          if (lower.includes('please login') || lower.includes('silakan login') || lower.includes('gunakan /login')) {
+            performLogin();
+          }
         }
       }
 
