@@ -856,7 +856,22 @@ const App = {
       const res = await fetch('/api/config');
       const serverConfig = await res.json();
 
-      const backupConfig = this._loadConfigFromLocalStorage();
+      let backupConfig = this._loadConfigFromLocalStorage();
+      
+      // Migration fallback from old key to prevent data loss
+      if (!backupConfig) {
+        try {
+          const oldRaw = localStorage.getItem('mc_bot_extra_bots');
+          if (oldRaw) {
+            const oldBots = JSON.parse(oldRaw);
+            if (oldBots && Array.isArray(oldBots) && oldBots.length > 0) {
+              backupConfig = Object.assign({}, serverConfig, { bots: oldBots });
+              console.log('[Migration] Migrated bots list from old localStorage key.');
+            }
+          }
+        } catch (_) {}
+      }
+
       if (backupConfig) {
         // Restore backup if the server lost configuration (e.g., container restarted)
         const serverHasNoBots = !serverConfig.bots || serverConfig.bots.length === 0;
