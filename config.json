@@ -359,7 +359,7 @@
     }
   },
   "proxy": {
-    "enabled": true,
+    "enabled": false,
     "url": "socks5://911339c18d43:4uc6cg6tt1j9tdetlwu7@128.1.12.34:1972"
   },
   "bots": [
@@ -367,7 +367,7 @@
       "username": "Gabas123",
       "password": "SuperSecret99",
       "proxy": {
-        "enabled": true,
+        "enabled": false,
         "url": "socks5://911339c18d43:4uc6cg6tt1j9tdetlwu7@128.1.12.34:1972"
       },
       "enabled": true,
