@@ -202,6 +202,7 @@ class BotInstance {
     this.isLoggedIn = false;
     this.hasJoinedSubserver = false;
     this.hasSentIslandCommand = false;
+    this.forceStopped = false; // When true, prevents ALL reconnect attempts
 
     // Durability tracking context
     this.durabilityHistory = [];
@@ -215,7 +216,11 @@ class BotInstance {
   }
 
   setTimeoutTracked(fn, delay) {
-    const t = setTimeout(() => {
+    let t;
+    t = setTimeout(() => {
+      // Auto-remove from tracking when fired
+      const idx = this.activeTimeouts.indexOf(t);
+      if (idx !== -1) this.activeTimeouts.splice(idx, 1);
       botStorage.run(this, fn);
     }, delay);
     this.activeTimeouts.push(t);
@@ -231,15 +236,18 @@ class BotInstance {
 
   start() {
     if (this.bot) return;
+    this.forceStopped = false; // Allow reconnects again
     this.isReconnecting = false;
     botStorage.run(this, () => this.createBot());
   }
 
   stop() {
-    this.isReconnecting = true; // prevent automatic reconnect
+    this.forceStopped = true;   // Block ALL future reconnects
+    this.isReconnecting = true; // Prevent scheduleReconnect guard from firing
     this.clearAllTimeouts();
     if (this.miner) this.miner.stop();
     if (this.mobCombat) this.mobCombat.stop();
+    if (this.floorPlacer) this.floorPlacer.stop();
     if (this.bot) {
       try { this.bot.quit(); } catch (_) {}
       this.bot = null;
@@ -702,6 +710,10 @@ class BotInstance {
   }
 
   scheduleReconnect() {
+    if (this.forceStopped) {
+      console.log(`[Auto-Reconnect] Skipped — bot was manually stopped.`);
+      return;
+    }
     if (this.isReconnecting) return;
     this.isReconnecting = true;
 
