@@ -361,5 +361,31 @@
   "proxy": {
     "enabled": true,
     "url": "socks5://911339c18d43:4uc6cg6tt1j9tdetlwu7@128.1.12.34:1972"
-  }
+  },
+  "bots": [
+    {
+      "username": "Gabas123",
+      "password": "SuperSecret99",
+      "proxy": {
+        "enabled": true,
+        "url": "socks5://911339c18d43:4uc6cg6tt1j9tdetlwu7@128.1.12.34:1972"
+      },
+      "enabled": true,
+      "oneblock": {
+        "x": 174000,
+        "y": 99,
+        "z": -66000
+      },
+      "floorPlacer": {
+        "enabled": false,
+        "radius": 5,
+        "yLevel": 98,
+        "chest": {
+          "x": 174004,
+          "y": 97,
+          "z": -66002
+        }
+      }
+    }
+  ]
 }
