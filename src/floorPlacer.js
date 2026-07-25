@@ -27,6 +27,10 @@ class FloorPlacer {
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
+  getRandomDelay(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
   // Helper to walk to a coordinate safely (using direct-line walking)
   async walkTo(x, z) {
     try {
@@ -315,7 +319,7 @@ class FloorPlacer {
         // Equip the block
         try {
           await this.bot.equip(blockItem.type, 'hand');
-          await this.sleep(200);
+          await this.sleep(this.getRandomDelay(180, 380));
 
           // Look at reference block face
           const lookPos = target.ref.position.offset(
@@ -325,15 +329,15 @@ class FloorPlacer {
           );
 
           await this.bot.lookAt(lookPos, true);
-          await this.sleep(200);
+          await this.sleep(this.getRandomDelay(180, 380));
 
           // Place block against reference block
           console.log(`[FloorPlacer] Placing block at (${target.pos.x}, ${target.pos.y}, ${target.pos.z}) against ${target.ref.name}`);
           await this.bot.placeBlock(target.ref, target.face);
-          await this.sleep(300);
+          await this.sleep(this.getRandomDelay(280, 520));
         } catch (err) {
           console.log('[FloorPlacer Warning] Block placement failed:', err.message);
-          await this.sleep(500);
+          await this.sleep(this.getRandomDelay(400, 700));
         }
       } else {
         console.log('[FloorPlacer Warning] No safe standing block found to place at target. Pausing...');
