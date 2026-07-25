@@ -176,23 +176,42 @@ class FloorPlacer {
       return false;
     }
 
-    console.log(`[FloorPlacer] Walking to chest at (${chestCoords.x}, ${chestCoords.y}, ${chestCoords.z})...`);
-    // Walk to a stand coordinates next to chest (e.g. offset by 1 block)
-    const standX = chestCoords.x;
-    const standZ = chestCoords.z > this.config.oneblock.z ? chestCoords.z - 1.5 : chestCoords.z + 1.5;
-    
-    const reached = await this.walkTo(standX, standZ);
-    if (!reached) {
-      console.log('[FloorPlacer Warning] Failed to reach chest.');
-      return false;
+    const chestPos = vec3(chestCoords.x, chestCoords.y, chestCoords.z);
+    const initialDist = this.bot.entity.position.distanceTo(chestPos);
+
+    // If we are already close enough to open the chest (within 4 blocks), skip walking!
+    if (initialDist > 4) {
+      console.log(`[FloorPlacer] Walking to chest at (${chestCoords.x}, ${chestCoords.y}, ${chestCoords.z})...`);
+      // Walk to stand coordinates next to chest
+      const standX = chestCoords.x;
+      const standZ = chestCoords.z > this.config.oneblock.z ? chestCoords.z - 1.5 : chestCoords.z + 1.5;
+      
+      const reached = await this.walkTo(standX, standZ);
+      if (!reached) {
+        // Fallback check: did we end up close enough to interact anyway?
+        const finalDist = this.bot.entity.position.distanceTo(chestPos);
+        if (finalDist > 4.5) {
+          console.log('[FloorPlacer Warning] Failed to reach chest area.');
+          return false;
+        }
+        console.log('[FloorPlacer] Walk stopped but chest is within interaction range.');
+      }
     }
 
-    const chestBlock = this.bot.blockAt(vec3(chestCoords.x, chestCoords.y, chestCoords.z));
-    if (!chestBlock || !chestBlock.name.includes('chest')) {
-      console.log(`[FloorPlacer Warning] No chest block found at (${chestCoords.x}, ${chestCoords.y}, ${chestCoords.z}). Block name: ${chestBlock ? chestBlock.name : 'null'}`);
+    const chestBlock = this.bot.blockAt(chestPos);
+    const isContainer = chestBlock && (
+      chestBlock.name.includes('chest') ||
+      chestBlock.name.includes('barrel') ||
+      chestBlock.name.includes('shulker_box') ||
+      chestBlock.name.includes('container')
+    );
+
+    if (!isContainer) {
+      console.log(`[FloorPlacer Warning] No chest/container found at (${chestCoords.x}, ${chestCoords.y}, ${chestCoords.z}). Block name: ${chestBlock ? chestBlock.name : 'null'}`);
       await this.sleep(2000);
       return false;
     }
+
 
     try {
       console.log('[FloorPlacer] Opening chest...');
