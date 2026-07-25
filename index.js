@@ -126,18 +126,27 @@ const activeBotsMap = new Map();
  * Returns active bot configurations list (supporting fallback to single bot)
  */
 function getActiveBotList() {
-  if (config.bots && Array.isArray(config.bots) && config.bots.length > 0) {
-    return config.bots;
-  }
-  // Single-bot config fallback
-  return [
-    {
+  const list = [];
+  
+  if (config.server && config.server.username) {
+    list.push({
       username: config.server.username,
       password: config.authSystem.password,
       proxy: config.proxy,
-      enabled: true
+      enabled: true,
+      isMain: true
+    });
+  }
+
+  if (config.bots && Array.isArray(config.bots)) {
+    for (const b of config.bots) {
+      if (b.username !== config.server.username) {
+        list.push(b);
+      }
     }
-  ];
+  }
+  
+  return list;
 }
 
 /**

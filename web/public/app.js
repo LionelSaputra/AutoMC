@@ -266,16 +266,19 @@ const App = {
     const currentVal = select.value || this.selectedBotUsername;
 
     const usernames = [];
-    if (this.config && this.config.bots) {
-      usernames.push(...this.config.bots.map(b => b.username));
+    if (this.config && this.config.server && this.config.server.username) {
+      usernames.push(this.config.server.username);
     }
+    
+    if (this.config && this.config.bots) {
+      this.config.bots.forEach(b => {
+        if (!usernames.includes(b.username)) usernames.push(b.username);
+      });
+    }
+    
     this.botsStatus.forEach(b => {
       if (!usernames.includes(b.username)) usernames.push(b.username);
     });
-
-    if (usernames.length === 0 && this.config && this.config.server.username) {
-      usernames.push(this.config.server.username);
-    }
 
     select.innerHTML = usernames.map(u => `<option value="${u}">${u}</option>`).join('');
     if (usernames.includes(currentVal)) {
@@ -653,14 +656,24 @@ const App = {
     const tbody = document.getElementById('bots-tbody');
     if (!tbody) return;
 
-    const botConfigs = (this.config && this.config.bots) ? this.config.bots : [];
-    if (botConfigs.length === 0 && this.config) {
+    const botConfigs = [];
+    if (this.config) {
+      // Main fallback bot
       botConfigs.push({
         username: this.config.server.username,
         proxy: this.config.proxy,
         enabled: true,
         isFallback: true
       });
+
+      // Additional custom bots
+      if (this.config.bots && Array.isArray(this.config.bots)) {
+        this.config.bots.forEach((b, idx) => {
+          if (b.username !== this.config.server.username) {
+            botConfigs.push(Object.assign({}, b, { origIndex: idx }));
+          }
+        });
+      }
     }
 
     if (botConfigs.length === 0) {
@@ -669,7 +682,7 @@ const App = {
     }
 
     tbody.innerHTML = '';
-    botConfigs.forEach((botCfg, index) => {
+    botConfigs.forEach((botCfg) => {
       const status = this.botsStatus.find(b => b.username === botCfg.username);
       const isOnline = status ? status.running : false;
       const phase = status ? status.phase.toUpperCase() : 'OFFLINE';
@@ -688,8 +701,8 @@ const App = {
 
       const editAction = botCfg.isFallback 
         ? `<span style="color: var(--text-secondary); font-size: 0.8rem;">Bot Global</span>`
-        : `<button class="btn btn-ghost btn-sm" onclick="App.editBotForm(${index})" style="padding: 2px 6px; font-size: 0.75rem;">Edit</button>
-           <button class="btn btn-ghost btn-sm" onclick="App.deleteBot(${index})" style="padding: 2px 6px; font-size: 0.75rem; border-color: var(--danger); color: var(--danger);">Hapus</button>`;
+        : `<button class="btn btn-ghost btn-sm" onclick="App.editBotForm(${botCfg.origIndex})" style="padding: 2px 6px; font-size: 0.75rem;">Edit</button>
+           <button class="btn btn-ghost btn-sm" onclick="App.deleteBot(${botCfg.origIndex})" style="padding: 2px 6px; font-size: 0.75rem; border-color: var(--danger); color: var(--danger);">Hapus</button>`;
 
       const tr = document.createElement('tr');
       tr.innerHTML = `
