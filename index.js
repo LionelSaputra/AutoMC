@@ -436,34 +436,41 @@ class BotInstance {
       if (this.hasSentIslandCommand) return;
       this.hasSentIslandCommand = true;
 
-      console.log(`[Island] Bot is on subserver! Waiting 3s then sending island command: ${this.config.island ? this.config.island.createCommand : '/is'}...`);
-      this.setTimeoutTracked(() => {
-        this.bot.chat(this.config.island ? this.config.island.createCommand : '/is');
+      const runLoops = () => {
+        if (this.miner) {
+          const detectedPos = this.islandAutomator.autoDetectOneBlock();
+          if (detectedPos) {
+            this.miner.setTargetPosition(detectedPos);
+          }
+        }
 
-        // Auto-detect OneBlock position and initiate loops
+        if (this.config.floorPlacer && this.config.floorPlacer.enabled) {
+          console.log(`[System] Floor Placer is enabled! Starting Floor Placer...`);
+          this.floorPlacer.start();
+        } else {
+          if (this.miner && !this.miner.isMining) {
+            console.log(`[System] Initiating OneBlock mining loop on island...`);
+            this.miner.start();
+          }
+          // Start mob combat system
+          if (this.mobCombat) {
+            this.mobCombat.start();
+          }
+        }
+      };
+
+      const shouldAutoGo = !this.config.island || this.config.island.autoCreate !== false;
+
+      if (shouldAutoGo) {
+        console.log(`[Island] Bot is on subserver! Waiting 3s then sending island command: ${this.config.island ? this.config.island.createCommand : '/is'}...`);
         this.setTimeoutTracked(() => {
-          if (this.miner) {
-            const detectedPos = this.islandAutomator.autoDetectOneBlock();
-            if (detectedPos) {
-              this.miner.setTargetPosition(detectedPos);
-            }
-          }
-
-          if (this.config.floorPlacer && this.config.floorPlacer.enabled) {
-            console.log(`[System] Floor Placer is enabled! Starting Floor Placer...`);
-            this.floorPlacer.start();
-          } else {
-            if (this.miner && !this.miner.isMining) {
-              console.log(`[System] Initiating OneBlock mining loop on island...`);
-              this.miner.start();
-            }
-            // Start mob combat system
-            if (this.mobCombat) {
-              this.mobCombat.start();
-            }
-          }
-        }, 4000);
-      }, 3000);
+          this.bot.chat(this.config.island ? this.config.island.createCommand : '/is');
+          this.setTimeoutTracked(runLoops, 4000);
+        }, 3000);
+      } else {
+        console.log(`[Island] Bot is on subserver! autoCreate is disabled, waiting for manual TP or invite...`);
+        this.setTimeoutTracked(runLoops, 1000);
+      }
     };
 
     // Event: Listen for GUI Windows (Handling OneBlock Realm Selector & Island GUIs)
