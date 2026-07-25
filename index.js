@@ -908,7 +908,9 @@ class BotInstance {
         yLevel: this.config.floorPlacer.yLevel,
         placed: this.floorPlacer.stats.placed,
         total: this.floorPlacer.stats.total,
-        chest: this.config.floorPlacer.chest || this.config.chest
+        chest: this.config.floorPlacer.chest || this.config.chest,
+        useCustomBounds: this.config.floorPlacer.useCustomBounds,
+        bounds: this.config.floorPlacer.bounds
       } : null,
       tool: held ? {
         name: held.name,
@@ -1084,6 +1086,7 @@ function syncBotsFromConfig() {
         if (existingInst.miner) existingInst.miner.config = mergedConfig;
         if (existingInst.inventoryManager) existingInst.inventoryManager.config = mergedConfig;
         if (existingInst.islandAutomator) existingInst.islandAutomator.config = mergedConfig;
+        if (existingInst.floorPlacer) existingInst.floorPlacer.config = mergedConfig;
       }
     }
   }
