@@ -12,6 +12,9 @@
     "proxy-agent": "^8.0.2",
     "vec3": "^0.1.10"
   },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "keywords": [
     "mineflayer",
     "minecraft",

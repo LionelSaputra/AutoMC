@@ -11,11 +11,14 @@ const App = {
   selectedBotUsername: null,
   autoscroll: true,
   logFilter: 'ALL',
+  chartInstance: null,
+  chartHistories: {},
 
   init() {
     this.setupNavigation();
     this.setupMobileMenu();
     this.loadConfig();
+    this.initChart();
     this.startStatusPolling();
     this.connectLogSSE();
     this.showToast('Dashboard diinisialisasi', 'info');
@@ -137,6 +140,64 @@ const App = {
     document.getElementById('last-action').innerText = `[Aksi] ${text} (${new Date().toLocaleTimeString()})`;
   },
 
+  async toggleFloorPlacer(checked) {
+    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    const endpoint = checked ? '/api/floor/start' : '/api/floor/stop';
+    this.updateLastAction(`${checked ? 'START' : 'STOP'} floor placer for bot ${this.selectedBotUsername}...`);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: this.selectedBotUsername })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        this.showToast(`Floor placer ${checked ? 'diaktifkan' : 'dinonaktifkan'}`, 'success');
+      } else {
+        this.showToast(`Gagal merubah status floor placer: ${data.error}`, 'error');
+        document.getElementById('floor-placer-toggle').checked = !checked;
+      }
+    } catch (e) {
+      this.showToast('Koneksi backend error', 'error');
+      document.getElementById('floor-placer-toggle').checked = !checked;
+    }
+  },
+
+  async saveFloorSettings() {
+    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    const radius = parseInt(document.getElementById('floor-radius').value, 10);
+    const yLevel = parseInt(document.getElementById('floor-yLevel').value, 10);
+    const cx = parseInt(document.getElementById('floor-chest-x').value, 10);
+    const cy = parseInt(document.getElementById('floor-chest-y').value, 10);
+    const cz = parseInt(document.getElementById('floor-chest-z').value, 10);
+
+    if (isNaN(radius) || isNaN(yLevel) || isNaN(cx) || isNaN(cy) || isNaN(cz)) {
+      return this.showToast('Mohon masukkan angka koordinat & radius dengan benar', 'error');
+    }
+
+    const settings = {
+      radius,
+      yLevel,
+      chest: { x: cx, y: cy, z: cz }
+    };
+
+    try {
+      const res = await fetch('/api/floor/configure', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: this.selectedBotUsername, settings })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        this.showToast('Pengaturan floor placer berhasil disimpan', 'success');
+      } else {
+        this.showToast(`Gagal menyimpan pengaturan: ${data.error}`, 'error');
+      }
+    } catch (e) {
+      this.showToast('Koneksi backend error', 'error');
+    }
+  },
+
   // ─── POLLING & LIVE STATUS ─────────────────────────────────────────────────
   startStatusPolling() {
     const poll = async () => {
@@ -148,6 +209,13 @@ const App = {
         this.updateBotSelector();
         this.renderBotsList();
 
+        // Rekam riwayat chart untuk semua bot yang sedang berjalan
+        this.botsStatus.forEach(bot => {
+          if (bot.running) {
+            this.addChartHistoryPoint(bot);
+          }
+        });
+
         // Default selected bot to first available if not set
         if (!this.selectedBotUsername && this.botsStatus.length > 0) {
           this.selectedBotUsername = this.botsStatus[0].username;
@@ -157,6 +225,7 @@ const App = {
         if (activeBotStatus) {
           this.botStatus = activeBotStatus;
           this.renderStatus();
+          this.updateChart();
         } else {
           this.botStatus = { running: false, phase: 'offline' };
           this.renderOfflineStatus();
@@ -207,12 +276,203 @@ const App = {
     if (activeBotStatus) {
       this.botStatus = activeBotStatus;
       this.renderStatus();
+      this.updateChart();
     } else {
       this.botStatus = { running: false, phase: 'offline' };
       this.renderOfflineStatus();
     }
     this.renderInventory();
     this.filterLogs();
+  },
+
+  // ─── CHARTS & GRAPHS ───────────────────────────────────────────────────────
+  initChart() {
+    const canvas = document.getElementById('performance-chart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    
+    // Custom styling inside Chart.js to match the glassmorphic dark theme
+    this.chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Blok Ditambang (Mined)',
+            data: [],
+            borderColor: '#00dc82', // var(--accent)
+            backgroundColor: 'rgba(0, 220, 130, 0.05)',
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 5,
+            yAxisID: 'y1',
+            tension: 0.35
+          },
+          {
+            label: 'Kapasitas Tas (Inventory %)',
+            data: [],
+            borderColor: '#ffb347', // var(--warn)
+            backgroundColor: 'rgba(255, 179, 71, 0.05)',
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 5,
+            yAxisID: 'y',
+            tension: 0.35
+          },
+          {
+            label: 'Daya Tahan Alat (Tool %)',
+            data: [],
+            borderColor: '#00b4ff', // var(--accent-2)
+            backgroundColor: 'rgba(0, 180, 255, 0.05)',
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 5,
+            yAxisID: 'y',
+            tension: 0.35
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+        scales: {
+          y: {
+            type: 'linear',
+            display: true,
+            position: 'left',
+            min: 0,
+            max: 100,
+            grid: {
+              color: 'rgba(255, 255, 255, 0.04)'
+            },
+            ticks: {
+              color: '#7a9e90', // var(--text-secondary)
+              font: { family: 'Inter' },
+              callback: function(value) {
+                return value + '%';
+              }
+            },
+            title: {
+              display: true,
+              text: 'Persentase (%)',
+              color: '#7a9e90',
+              font: { family: 'Inter', weight: 600 }
+            }
+          },
+          y1: {
+            type: 'linear',
+            display: true,
+            position: 'right',
+            grid: {
+              drawOnChartArea: false
+            },
+            ticks: {
+              color: '#7a9e90',
+              font: { family: 'Inter' }
+            },
+            title: {
+              display: true,
+              text: 'Total Blok',
+              color: '#7a9e90',
+              font: { family: 'Inter', weight: 600 }
+            }
+          },
+          x: {
+            grid: {
+              color: 'rgba(255, 255, 255, 0.04)'
+            },
+            ticks: {
+              color: '#7a9e90',
+              font: { family: 'Inter' },
+              maxRotation: 0,
+              autoSkip: true,
+              maxTicksLimit: 8
+            }
+          }
+        },
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: {
+              color: '#e8f4f0', // var(--text-primary)
+              font: { family: 'Inter', size: 12, weight: 500 },
+              boxWidth: 12,
+              usePointStyle: true,
+              pointStyle: 'circle'
+            }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(13, 17, 23, 0.95)',
+            titleColor: '#e8f4f0',
+            bodyColor: '#e8f4f0',
+            borderColor: 'rgba(0, 220, 130, 0.2)',
+            borderWidth: 1,
+            titleFont: { family: 'Inter', weight: 600 },
+            bodyFont: { family: 'Inter' },
+            padding: 10,
+            displayColors: true,
+            boxWidth: 8,
+            boxPadding: 4
+          }
+        }
+      }
+    });
+  },
+
+  addChartHistoryPoint(bot) {
+    if (!this.chartHistories) this.chartHistories = {};
+    if (!this.chartHistories[bot.username]) {
+      this.chartHistories[bot.username] = [];
+    }
+    const history = this.chartHistories[bot.username];
+    const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    
+    const broken = bot.progress ? (bot.progress.broken || 0) : 0;
+    const invPercent = bot.inventory ? (bot.inventory.percent || 0) : 0;
+    const toolPercent = (bot.tool && bot.tool.totalMaxDurability) ? ((bot.tool.totalDurability / bot.tool.totalMaxDurability) * 100) : 100;
+    
+    // Hindari duplikasi timestamp
+    if (history.length > 0 && history[history.length - 1].time === nowStr) {
+      return;
+    }
+    
+    history.push({
+      time: nowStr,
+      broken: broken,
+      inventory: invPercent,
+      tool: toolPercent
+    });
+    
+    // Batasi riwayat ke 40 titik data saja agar visualisasi rapi dan tidak lag
+    if (history.length > 40) {
+      history.shift();
+    }
+  },
+
+  updateChart() {
+    if (!this.selectedBotUsername) return;
+    const history = (this.chartHistories && this.chartHistories[this.selectedBotUsername]) || [];
+    
+    if (!this.chartInstance) {
+      this.initChart();
+    }
+    
+    if (!this.chartInstance) return;
+
+    const labels = history.map(h => h.time);
+    const brokenData = history.map(h => h.broken);
+    const invData = history.map(h => h.inventory);
+    const toolData = history.map(h => h.tool);
+    
+    this.chartInstance.data.labels = labels;
+    this.chartInstance.data.datasets[0].data = brokenData;
+    this.chartInstance.data.datasets[1].data = invData;
+    this.chartInstance.data.datasets[2].data = toolData;
+    this.chartInstance.update('none'); // Update tanpa animasi agar performa optimal saat polling cepat
   },
 
   renderStatus() {
@@ -309,9 +569,49 @@ const App = {
       toolDurBar.style.width = '0%';
       toolEstVal.innerText = 'Bot tidak memegang alat';
     }
+
+    // Floor Placer UI
+    if (this.botStatus.running && this.botStatus.floorPlacer) {
+      const fp = this.botStatus.floorPlacer;
+      const toggle = document.getElementById('floor-placer-toggle');
+      if (document.activeElement !== toggle) {
+        toggle.checked = fp.active;
+      }
+      document.getElementById('floor-status-text').innerText = fp.active ? 'Aktif' : 'Nonaktif';
+      
+      const rInput = document.getElementById('floor-radius');
+      const yInput = document.getElementById('floor-yLevel');
+      const cxInput = document.getElementById('floor-chest-x');
+      const cyInput = document.getElementById('floor-chest-y');
+      const czInput = document.getElementById('floor-chest-z');
+      
+      if (document.activeElement !== rInput && fp.radius !== undefined) rInput.value = fp.radius;
+      if (document.activeElement !== yInput && fp.yLevel !== undefined) yInput.value = fp.yLevel;
+      if (fp.chest) {
+        if (document.activeElement !== cxInput && fp.chest.x !== undefined) cxInput.value = fp.chest.x;
+        if (document.activeElement !== cyInput && fp.chest.y !== undefined) cyInput.value = fp.chest.y;
+        if (document.activeElement !== czInput && fp.chest.z !== undefined) czInput.value = fp.chest.z;
+      }
+
+      const placed = fp.placed || 0;
+      const total = fp.total || 0;
+      const pct = total > 0 ? ((placed / total) * 100).toFixed(1) : 0;
+      document.getElementById('floor-placer-progress-text').innerText = `Progres: ${placed}/${total} blok (${pct}%)`;
+      document.getElementById('floor-progress-bar').style.width = `${pct}%`;
+    } else {
+      document.getElementById('floor-placer-toggle').checked = false;
+      document.getElementById('floor-status-text').innerText = 'Nonaktif';
+      document.getElementById('floor-placer-progress-text').innerText = 'Progres: --';
+      document.getElementById('floor-progress-bar').style.width = '0%';
+    }
   },
 
   renderOfflineStatus() {
+    document.getElementById('floor-placer-toggle').checked = false;
+    document.getElementById('floor-status-text').innerText = 'Nonaktif';
+    document.getElementById('floor-placer-progress-text').innerText = 'Progres: --';
+    document.getElementById('floor-progress-bar').style.width = '0%';
+
     document.getElementById('sidebar-status-text').innerText = 'Offline';
     document.getElementById('sidebar-dot').className = 'badge-dot danger';
     document.getElementById('bot-phase').innerText = 'STOPPED';

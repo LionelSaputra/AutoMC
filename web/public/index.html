@@ -137,6 +137,55 @@
       </div>
     </div>
 
+    <!-- Floor Builder Mode Card -->
+    <div class="glass-card" id="card-floor-placer">
+      <div class="card-title-row" style="display: flex; justify-content: space-between; align-items: center;">
+        <h2 class="card-title">🧱 Pemasang Lantai Otomatis (Floor Placer)</h2>
+        <label class="switch-container" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+          <span style="font-size: 0.85rem; color: var(--text-secondary);" id="floor-status-text">Nonaktif</span>
+          <input type="checkbox" id="floor-placer-toggle" onchange="App.toggleFloorPlacer(this.checked)" style="width: 40px; height: 20px; accent-color: var(--accent);" />
+        </label>
+      </div>
+      <p class="card-desc">Bot akan berjalan mengambil blok di chest lalu menyusun lantai di sekeliling OneBlock.</p>
+      
+      <div class="form-row" style="display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap;">
+        <div class="form-group" style="flex: 1; min-width: 100px;">
+          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Radius Lantai</label>
+          <input type="number" id="floor-radius" value="5" min="1" max="25" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 100px;">
+          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Y-Level Lantai</label>
+          <input type="number" id="floor-yLevel" value="98" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+        </div>
+        <div class="form-group" style="flex: 2; min-width: 180px;">
+          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Chest Bahan (X, Y, Z)</label>
+          <div style="display: flex; gap: 4px;">
+            <input type="number" id="floor-chest-x" placeholder="X" style="width: 33%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+            <input type="number" id="floor-chest-y" placeholder="Y" style="width: 33%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+            <input type="number" id="floor-chest-z" placeholder="Z" style="width: 33%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; gap: 10px;">
+        <button class="btn btn-sm" onclick="App.saveFloorSettings()" style="padding: 8px 16px; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71;">💾 Simpan Pengaturan</button>
+        <div style="text-align: right; font-size: 0.85rem; color: var(--text-secondary);" id="floor-placer-progress-text">Progres: --</div>
+      </div>
+
+      <div class="health-bar-wrap" style="margin-top: 10px; height: 10px; background: rgba(255,255,255,0.05); border-radius: 5px; overflow: hidden;">
+        <div class="progress-bar" id="floor-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.4s ease;"></div>
+      </div>
+    </div>
+
+    <!-- Statistik Real-time -->
+    <div class="glass-card">
+      <h2 class="card-title">📈 Statistik Kinerja Bot</h2>
+      <p class="card-desc" style="margin-bottom: 10px;">Grafik real-time untuk memantau kecepatan mining, kapasitas tas, dan daya tahan alat.</p>
+      <div class="chart-container" style="position: relative; height: 300px; width: 100%;">
+        <canvas id="performance-chart"></canvas>
+      </div>
+    </div>
+
     <!-- Recent Logs Preview -->
     <div class="glass-card">
       <div class="card-title-row">
@@ -485,6 +534,7 @@
 <!-- ════════════════════ TOAST ════════════════════ -->
 <div class="toast-container" id="toast-container"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="app.js?v=1.1.0"></script>
 </body>
 </html>

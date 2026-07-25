@@ -163,6 +163,56 @@ app.post('/api/action/warp', async (req, res) => {
   }
 });
 
+// ── API: Floor Placer Control ──────────────────────────────────────────────────
+app.post('/api/floor/start', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const username = req.body.username || req.query.username;
+  if (!username) return res.status(400).json({ error: 'Missing username parameter' });
+  try {
+    if (typeof _botController.startFloorPlacer === 'function') {
+      await _botController.startFloorPlacer(username);
+      res.json({ ok: true });
+    } else {
+      res.status(501).json({ error: 'Floor Placer not supported' });
+    }
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/floor/stop', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const username = req.body.username || req.query.username;
+  if (!username) return res.status(400).json({ error: 'Missing username parameter' });
+  try {
+    if (typeof _botController.stopFloorPlacer === 'function') {
+      await _botController.stopFloorPlacer(username);
+      res.json({ ok: true });
+    } else {
+      res.status(501).json({ error: 'Floor Placer not supported' });
+    }
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/floor/configure', async (req, res) => {
+  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  const { username, settings } = req.body;
+  if (!username) return res.status(400).json({ error: 'Missing username parameter' });
+  if (!settings) return res.status(400).json({ error: 'Missing settings parameter' });
+  try {
+    if (typeof _botController.configureFloorPlacer === 'function') {
+      await _botController.configureFloorPlacer(username, settings);
+      res.json({ ok: true });
+    } else {
+      res.status(501).json({ error: 'Floor Placer configuration not supported' });
+    }
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── API: Config ───────────────────────────────────────────────────────────────
 app.get('/api/config', (req, res) => {
   try {

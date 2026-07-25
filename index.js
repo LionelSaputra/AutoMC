@@ -4,6 +4,7 @@
  */
 
 const mineflayer = require('mineflayer');
+const mc = require('minecraft-protocol');
 const fs = require('fs');
 const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
@@ -13,11 +14,15 @@ const InventoryManager = require('./src/inventoryManager');
 const Miner = require('./src/miner');
 const IslandAutomator = require('./src/islandAutomator');
 const MobCombat = require('./src/mobCombat');
+const FloorPlacer = require('./src/floorPlacer');
 
 const webServer = require('./web/server');
 
 // Storage context for logging mapping
 const botStorage = new AsyncLocalStorage();
+
+// Global variable for dynamically imported SocksProxyAgent
+let SocksProxyAgent = null;
 
 const toolMaxDurabilities = {
   wooden_pickaxe: 59, stone_pickaxe: 131, iron_pickaxe: 250, golden_pickaxe: 32, diamond_pickaxe: 1561, netherite_pickaxe: 2031,
@@ -112,6 +117,7 @@ if (process.env.BOT_USERNAME)    config.server.username   = process.env.BOT_USER
 if (process.env.BOT_OWNER)       config.server.ownerUsername = process.env.BOT_OWNER;
 if (process.env.BOT_PASSWORD)    config.authSystem.password = process.env.BOT_PASSWORD;
 if (process.env.WEB_PORT)        process.env.PORT         = process.env.WEB_PORT;
+if (process.env.PROXY_URL)       config.proxy             = { enabled: true, url: process.env.PROXY_URL };
 
 // Active Bots Map (username -> BotInstance)
 const activeBotsMap = new Map();
@@ -234,18 +240,80 @@ class BotInstance {
     }, 1500);
   }
 
-  createBot() {
+  async createBot() {
     const proxyConfig = this.config.proxy || {};
     let agent = undefined;
+    let connectFn = undefined;
+
     if (proxyConfig.enabled && proxyConfig.url) {
       try {
-        const { ProxyAgent } = require('proxy-agent');
-        agent = new ProxyAgent({ uri: proxyConfig.url });
-        console.log(`[Proxy] Routing connection through proxy: ${proxyConfig.url.replace(/:[^:]*@/, ':***@')}`);
+        if (SocksProxyAgent) {
+          agent = new SocksProxyAgent(proxyConfig.url);
+          console.log(`[Proxy] Routing authentication through SOCKS5 proxy: ${proxyConfig.url.replace(/:[^:]*@/, ':***@')}`);
+        } else {
+          console.error(`[Proxy Error] SocksProxyAgent ESM is not loaded yet.`);
+        }
+
+        // Setup raw socket connection proxying
+        const socks = require('socks').SocksClient;
+        const proxyUrl = new (require('url').URL)(proxyConfig.url);
+        const proxyOptions = {
+          proxy: {
+            host: proxyUrl.hostname,
+            port: parseInt(proxyUrl.port, 10),
+            type: 5 // SOCKS5
+          },
+          command: 'connect',
+          destination: {
+            host: this.config.server.host,
+            port: parseInt(this.config.server.port, 10)
+          }
+        };
+
+        if (proxyUrl.username) proxyOptions.proxy.userId = proxyUrl.username;
+        if (proxyUrl.password) proxyOptions.proxy.password = proxyUrl.password;
+
+        connectFn = (client) => {
+          socks.createConnection(proxyOptions, (err, info) => {
+            if (err) {
+              console.error(`[Proxy Error] SOCKS5 raw socket connection failed:`, err.message);
+              client.emit('error', err);
+              return;
+            }
+            client.setSocket(info.socket);
+            client.emit('connect');
+          });
+        };
+        console.log(`[Proxy] Custom SOCKS5 socket wrapper created successfully.`);
       } catch (e) {
-        console.error(`[Proxy Error] Failed to initialize ProxyAgent:`, e.message);
+        console.error(`[Proxy Error] Failed to initialize SOCKS5 wrapper:`, e.message);
       }
     }
+
+    // Ping the server before connecting (Anti-Bot bypass)
+    console.log(`[Proxy/Ping] Sending pre-connection ping to ${this.config.server.host}:${this.config.server.port}...`);
+    try {
+      await new Promise((resolve) => {
+        mc.ping({
+          host: this.config.server.host,
+          port: this.config.server.port,
+          agent: agent,
+          connect: connectFn
+        }, (err, status) => {
+          if (err) {
+            console.warn(`[Proxy/Ping Warning] Ping failed: ${err.message}`);
+          } else {
+            console.log(`[Proxy/Ping] Ping successful (latency: ${status.latency}ms)`);
+          }
+          resolve();
+        });
+      });
+    } catch (e) {
+      console.error(`[Proxy/Ping Error] Pre-ping failed:`, e.message);
+    }
+
+    // Human reaction delay (1.5 seconds)
+    await new Promise(resolve => setTimeout(resolve, 1500));
 
     console.log(`[System] Connecting to ${this.config.server.host}:${this.config.server.port} as ${this.username}...`);
 
@@ -255,7 +323,21 @@ class BotInstance {
       username: this.username,
       auth: this.config.server.auth || 'offline',
       version: this.config.server.version || false,
-      agent: agent
+      agent: agent,
+      connect: connectFn
+    });
+
+    // Enforce realistic vanilla brand channel message on login (Anti-Bot bypass)
+    this.bot.once('login', () => {
+      console.log(`[System] Logged in. Enforcing client brand 'vanilla'...`);
+      try {
+        this.bot._client.write('custom_payload', {
+          channel: 'minecraft:brand',
+          data: Buffer.from('\x07vanilla')
+        });
+      } catch (e) {
+        // Safe catch
+      }
     });
 
     this.bot.config = this.config; // Attach config reference
@@ -265,6 +347,7 @@ class BotInstance {
     this.islandAutomator = new IslandAutomator(this.bot, this.config);
     this.miner = new Miner(this.bot, this.inventoryManager, this.config, this.islandAutomator);
     this.mobCombat = new MobCombat(this.bot);
+    this.floorPlacer = new FloorPlacer(this.bot, this.config);
 
     this.isLoggedIn = false;
     this.hasJoinedSubserver = false;
@@ -313,21 +396,27 @@ class BotInstance {
       this.setTimeoutTracked(() => {
         this.bot.chat(this.config.island ? this.config.island.createCommand : '/is');
 
-        // Auto-detect OneBlock position and initiate mining loop
+        // Auto-detect OneBlock position and initiate loops
         this.setTimeoutTracked(() => {
           if (this.miner) {
             const detectedPos = this.islandAutomator.autoDetectOneBlock();
             if (detectedPos) {
               this.miner.setTargetPosition(detectedPos);
             }
-            if (!this.miner.isMining) {
+          }
+
+          if (this.config.floorPlacer && this.config.floorPlacer.enabled) {
+            console.log(`[System] Floor Placer is enabled! Starting Floor Placer...`);
+            this.floorPlacer.start();
+          } else {
+            if (this.miner && !this.miner.isMining) {
               console.log(`[System] Initiating OneBlock mining loop on island...`);
               this.miner.start();
             }
-          }
-          // Start mob combat system
-          if (this.mobCombat) {
-            this.mobCombat.start();
+            // Start mob combat system
+            if (this.mobCombat) {
+              this.mobCombat.start();
+            }
           }
         }, 4000);
       }, 3000);
@@ -732,10 +821,19 @@ class BotInstance {
     return {
       running: true,
       username: this.username,
-      phase: this.miner && this.miner.isMining ? 'mining' : 'idle',
+      phase: this.floorPlacer && this.floorPlacer.active ? 'floor_placing' : (this.miner && this.miner.isMining ? 'mining' : 'idle'),
       health: this.bot.health,
       food: this.bot.food,
       progress: this.botProgress,
+      floorPlacer: this.floorPlacer ? {
+        enabled: this.config.floorPlacer.enabled,
+        active: this.floorPlacer.active,
+        radius: this.config.floorPlacer.radius,
+        yLevel: this.config.floorPlacer.yLevel,
+        placed: this.floorPlacer.stats.placed,
+        total: this.floorPlacer.stats.total,
+        chest: this.config.floorPlacer.chest || this.config.chest
+      } : null,
       tool: held ? {
         name: held.name,
         displayName: held.displayName || held.name,
@@ -808,6 +906,39 @@ class BotInstance {
     if (!this.bot) throw new Error('Bot is offline');
     this.bot.chat(message);
     console.log(`[Web Chat] Sent: "${message}"`);
+  }
+
+  async startFloorPlacer() {
+    if (!this.bot) throw new Error('Bot is offline');
+    if (this.miner) this.miner.stop();
+    if (this.floorPlacer) {
+      this.config.floorPlacer.enabled = true;
+      this.floorPlacer.start();
+    }
+  }
+
+  async stopFloorPlacer() {
+    if (!this.bot) throw new Error('Bot is offline');
+    if (this.floorPlacer) {
+      this.config.floorPlacer.enabled = false;
+      this.floorPlacer.stop();
+    }
+    if (this.miner && !this.miner.isMining) {
+      this.miner.start();
+    }
+  }
+
+  async configureFloorPlacer(settings) {
+    if (!this.config.floorPlacer) this.config.floorPlacer = {};
+    if (settings.radius !== undefined) this.config.floorPlacer.radius = parseInt(settings.radius, 10);
+    if (settings.yLevel !== undefined) this.config.floorPlacer.yLevel = parseInt(settings.yLevel, 10);
+    if (settings.chest !== undefined) this.config.floorPlacer.chest = settings.chest;
+    if (settings.blockTypes !== undefined) this.config.floorPlacer.blockTypes = settings.blockTypes;
+    
+    if (this.floorPlacer) {
+      this.floorPlacer.config = this.config;
+    }
+    console.log(`[Web API] FloorPlacer settings updated:`, this.config.floorPlacer);
   }
 
   async warpToIsland() {
@@ -937,6 +1068,21 @@ const dashboardController = {
     if (!botInst) throw new Error(`Bot ${username} is offline`);
     await botInst.warpToIsland();
   },
+  startFloorPlacer: async (username) => {
+    const botInst = activeBotsMap.get(username);
+    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    await botInst.startFloorPlacer();
+  },
+  stopFloorPlacer: async (username) => {
+    const botInst = activeBotsMap.get(username);
+    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    await botInst.stopFloorPlacer();
+  },
+  configureFloorPlacer: async (username, settings) => {
+    const botInst = activeBotsMap.get(username);
+    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    await botInst.configureFloorPlacer(settings);
+  },
   updateConfig: (newConfig) => {
     for (const key in config) {
       delete config[key];
@@ -948,7 +1094,7 @@ const dashboardController = {
 };
 
 webServer.init(dashboardController);
-webServer.start(3000);
+webServer.start(process.env.PORT || 3000);
 
 // Global process error catch
 process.on('uncaughtException', (err) => {
@@ -959,5 +1105,16 @@ process.on('unhandledRejection', (reason, promise) => {
   console.error('[Unhandled Rejection]', reason);
 });
 
-// Initialize and start bots on boot
-syncBotsFromConfig();
+// Initialize and start bots on boot after loading ESM socks-proxy-agent
+console.log('[System] Loading socks-proxy-agent library...');
+import('socks-proxy-agent')
+  .then(m => {
+    SocksProxyAgent = m.SocksProxyAgent;
+    console.log('[System] SocksProxyAgent loaded successfully.');
+    syncBotsFromConfig();
+  })
+  .catch(err => {
+    console.error('[Proxy Error] Failed to load SocksProxyAgent:', err.message);
+    console.log('[System] Proceeding to sync bots without proxy capability.');
+    syncBotsFromConfig();
+  });
