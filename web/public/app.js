@@ -243,6 +243,19 @@ const App = {
         const data = await res.json();
         
         this.botsStatus = data.bots || [];
+
+        // Self-Healing: If server container restarts and wipes bots config, re-upload config from browser memory
+        if (this.config && this.config.bots && this.config.bots.length > 0) {
+          const enabledBots = this.config.bots.filter(b => b.enabled !== false);
+          const serverUsernames = this.botsStatus.map(b => b.username);
+          const missingFromServer = enabledBots.some(b => !serverUsernames.includes(b.username));
+          
+          if (missingFromServer) {
+            console.log('[Self-Healing] Server lost custom bots configuration. Restoring from memory...');
+            this.postConfig();
+          }
+        }
+
         this.updateBotSelector();
         this.renderBotsList();
 
