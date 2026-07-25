@@ -216,13 +216,21 @@ class FloorPlacer {
     try {
       console.log('[FloorPlacer] Opening chest...');
       const chest = await this.bot.openChest(chestBlock);
-      await this.sleep(500);
+      await this.sleep(800); // Wait 800ms for slots packet to load
 
       const allowed = this.config.floorPlacer.blockTypes || ['cobblestone', 'stone', 'oak_planks', 'dirt'];
+      const chestItems = chest.items();
       
+      console.log(`[FloorPlacer] Chest opened successfully. Found ${chestItems.length} distinct item stack(s).`);
+      if (chestItems.length > 0) {
+        console.log(`[FloorPlacer] Items in chest: ${chestItems.map(i => `${i.name} (${i.count}x)`).join(', ')}`);
+      } else {
+        console.log('[FloorPlacer Warning] The chest appears to be COMPLETELY EMPTY!');
+      }
+
       // Withdraw allowed block types
       let withdrawnAny = false;
-      for (const item of chest.items()) {
+      for (const item of chestItems) {
         if (item && allowed.includes(item.name)) {
           console.log(`[FloorPlacer] Withdrawing ${item.count}x ${item.name}...`);
           await chest.withdraw(item.type, null, item.count);
