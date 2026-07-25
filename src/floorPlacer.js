@@ -364,11 +364,11 @@ class FloorPlacer {
           await this.bot.equip(blockItem.type, 'hand');
           await this.sleep(this.getRandomDelay(180, 380));
 
-          // Look at reference block face
+          // Look at reference block face (slightly inside the block to ensure raycast intersection for anti-cheat)
           const lookPos = target.ref.position.offset(
-            0.5 + target.face.x * 0.5,
-            0.5 + target.face.y * 0.5,
-            0.5 + target.face.z * 0.5
+            0.5 + target.face.x * 0.4,
+            0.5 + target.face.y * 0.4,
+            0.5 + target.face.z * 0.4
           );
 
           await this.bot.lookAt(lookPos, true);
