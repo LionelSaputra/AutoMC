@@ -234,7 +234,12 @@ app.post('/api/config', (req, res) => {
       _botController.updateConfig(body);
     }
     
-    appendLog(`[Web] Config saved and dynamically loaded in memory.`);
+    let logMsg = `[Web] Config saved and dynamically loaded in memory.`;
+    if (process.env.BOT_CONFIG_JSON) {
+      logMsg += ` NOTE: BOT_CONFIG_JSON environment variable is active! On next Railway restart, settings will revert unless you update the BOT_CONFIG_JSON variable in your Railway dashboard with this new JSON configuration.`;
+    }
+    appendLog(logMsg);
+    
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });

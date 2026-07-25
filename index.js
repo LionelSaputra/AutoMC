@@ -94,19 +94,30 @@ const inlineDefaultConfig = {
   craftingRecipes: { stone_bricks: { input: "stone", inputCount: 1, outputCount: 1, processedSellPrice: 4.5 } }
 };
 
-try {
-  const raw = fs.readFileSync(configPath, 'utf8');
-  config = JSON.parse(raw);
-  originalLog('[System] Loaded config.json successfully.');
-} catch (e1) {
-  originalLog('[System] config.json not found or unreadable:', e1.message);
+if (process.env.BOT_CONFIG_JSON) {
   try {
-    const raw = fs.readFileSync(configExamplePath, 'utf8');
+    config = JSON.parse(process.env.BOT_CONFIG_JSON);
+    originalLog('[System] Loaded configuration from BOT_CONFIG_JSON environment variable.');
+  } catch (err) {
+    originalLog('[System] Failed to parse BOT_CONFIG_JSON environment variable:', err.message);
+  }
+}
+
+if (!config) {
+  try {
+    const raw = fs.readFileSync(configPath, 'utf8');
     config = JSON.parse(raw);
-    originalLog('[System] Loaded config.example.json as fallback.');
-  } catch (e2) {
-    originalLog('[System] No config files found. Using built-in default template.');
-    config = inlineDefaultConfig;
+    originalLog('[System] Loaded config.json successfully.');
+  } catch (e1) {
+    originalLog('[System] config.json not found or unreadable:', e1.message);
+    try {
+      const raw = fs.readFileSync(configExamplePath, 'utf8');
+      config = JSON.parse(raw);
+      originalLog('[System] Loaded config.example.json as fallback.');
+    } catch (e2) {
+      originalLog('[System] No config files found. Using built-in default template.');
+      config = inlineDefaultConfig;
+    }
   }
 }
 
@@ -118,6 +129,14 @@ if (process.env.BOT_OWNER)       config.server.ownerUsername = process.env.BOT_O
 if (process.env.BOT_PASSWORD)    config.authSystem.password = process.env.BOT_PASSWORD;
 if (process.env.WEB_PORT)        process.env.PORT         = process.env.WEB_PORT;
 if (process.env.PROXY_URL)       config.proxy             = { enabled: true, url: process.env.PROXY_URL };
+if (process.env.BOT_SUB_JOIN) {
+  if (!config.subserver) config.subserver = {};
+  config.subserver.joinCommand = process.env.BOT_SUB_JOIN;
+}
+if (process.env.BOT_SUB_AUTO) {
+  if (!config.subserver) config.subserver = {};
+  config.subserver.autoJoin = process.env.BOT_SUB_AUTO === 'true';
+}
 
 // Active Bots Map (username -> BotInstance)
 const activeBotsMap = new Map();
@@ -175,6 +194,16 @@ function mergeBotConfig(botCfg) {
   // Override floorPlacer parameters
   if (botCfg.floorPlacer) {
     merged.floorPlacer = Object.assign({}, merged.floorPlacer, botCfg.floorPlacer);
+  }
+
+  // Override subserver details if provided
+  if (botCfg.subserver) {
+    merged.subserver = Object.assign({}, merged.subserver, botCfg.subserver);
+  }
+
+  // Override island details if provided
+  if (botCfg.island) {
+    merged.island = Object.assign({}, merged.island, botCfg.island);
   }
   
   return merged;
@@ -528,12 +557,21 @@ class BotInstance {
       }
 
       // Detect when successfully transferred to OneBlock subserver
-      if (lower.includes('welcome') && lower.includes('oneblock') || lower.includes('joined to alwination') || lower.includes('sending you to oneblock')) {
+      if (
+        (lower.includes('welcome') && (lower.includes('oneblock') || lower.includes('vanilla') || lower.includes('ob2') || lower.includes('ob-vanilla'))) ||
+        lower.includes('joined to alwination') ||
+        (lower.includes('sending you to') && (lower.includes('oneblock') || lower.includes('vanilla') || lower.includes('ob2')))
+      ) {
         goToIslandAndMine();
       }
 
       // Set isOnIsland once teleport is confirmed
-      if (lower.includes('teleported to your island') || lower.includes('welcome to oneblock')) {
+      if (
+        lower.includes('teleported to your island') ||
+        (lower.includes('welcome to') && (lower.includes('oneblock') || lower.includes('vanilla') || lower.includes('ob2'))) ||
+        lower.includes('teleported to oneblock') ||
+        lower.includes('teleported to vanilla')
+      ) {
         if (this.miner) {
           this.miner.isOnIsland = true;
           this.miner._consecutiveAirTicks = 0;
@@ -1090,10 +1128,29 @@ function syncBotsFromConfig() {
         // Just update config references in memory
         const mergedConfig = mergeBotConfig(botCfg);
         existingInst.config = mergedConfig;
-        if (existingInst.miner) existingInst.miner.config = mergedConfig;
-        if (existingInst.inventoryManager) existingInst.inventoryManager.config = mergedConfig;
-        if (existingInst.islandAutomator) existingInst.islandAutomator.config = mergedConfig;
-        if (existingInst.floorPlacer) existingInst.floorPlacer.config = mergedConfig;
+        
+        // Dynamically propagate updated parameters to helper modules
+        const vec3 = require('vec3');
+        if (existingInst.miner) {
+          existingInst.miner.config = mergedConfig;
+          if (mergedConfig.oneblock) {
+            existingInst.miner.oneblockPos = vec3(mergedConfig.oneblock.x, mergedConfig.oneblock.y, mergedConfig.oneblock.z);
+          }
+          existingInst.miner.miningDelayMs = mergedConfig.strategy.miningDelayMs || 350;
+        }
+        if (existingInst.inventoryManager) {
+          existingInst.inventoryManager.config = mergedConfig;
+          existingInst.inventoryManager.thresholdPercent = mergedConfig.strategy.inventoryFullnessThresholdPercent || 80;
+        }
+        if (existingInst.islandAutomator) {
+          existingInst.islandAutomator.config = mergedConfig;
+          existingInst.islandAutomator.autoCreate = mergedConfig.island ? mergedConfig.island.autoCreate : true;
+          existingInst.islandAutomator.targetGuiSlot = mergedConfig.island ? mergedConfig.island.guiSlot : 11;
+          existingInst.islandAutomator.targetItemKeywords = mergedConfig.island ? mergedConfig.island.guiKeywords : ['oneblock', 'normal', 'create', 'buat'];
+        }
+        if (existingInst.floorPlacer) {
+          existingInst.floorPlacer.config = mergedConfig;
+        }
       }
     }
   }

@@ -280,6 +280,53 @@
           </div>
         </div>
 
+        <div class="form-group-title">🎮 Subserver & Island (Khusus Bot Ini)</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="bot-form-join-cmd">Command Join Subserver (misal: /server oneblock2)</label>
+            <input type="text" id="bot-form-join-cmd" placeholder="Biarkan kosong untuk default global" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+          </div>
+          <div class="form-group">
+            <label for="bot-form-island-cmd">Command Island (misal: /is)</label>
+            <input type="text" id="bot-form-island-cmd" placeholder="Biarkan kosong untuk default global" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+          </div>
+        </div>
+
+        <div class="form-group-title">📍 Koordinat Target (Khusus Bot Ini)</div>
+        <div class="form-row">
+          <div class="form-group form-group-sm" style="flex: 1;">
+            <label style="color: var(--text-secondary);">OneBlock X, Y, Z</label>
+            <div style="display: flex; gap: 4px;">
+              <input type="number" id="bot-form-ob-x" placeholder="X" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+              <input type="number" id="bot-form-ob-y" placeholder="Y" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+              <input type="number" id="bot-form-ob-z" placeholder="Z" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+            </div>
+          </div>
+          <div class="form-group form-group-sm" style="flex: 1;">
+            <label style="color: var(--text-secondary);">Chest X, Y, Z</label>
+            <div style="display: flex; gap: 4px;">
+              <input type="number" id="bot-form-chest-x" placeholder="X" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+              <input type="number" id="bot-form-chest-y" placeholder="Y" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+              <input type="number" id="bot-form-chest-z" placeholder="Z" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row" style="margin-top: 10px;">
+          <div class="form-group form-group-sm" style="flex: 1;">
+            <label style="color: var(--text-secondary);">Berdiri Bot X, Y, Z</label>
+            <div style="display: flex; gap: 4px;">
+              <input type="number" id="bot-form-stand-x" placeholder="X" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+              <input type="number" id="bot-form-stand-y" placeholder="Y" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+              <input type="number" id="bot-form-stand-z" placeholder="Z" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+            </div>
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label for="bot-form-cobgen-list" style="color: var(--text-secondary);">Cobble Gen List (X,Y,Z atau X,Y,Z; X,Y,Z)</label>
+            <input type="text" id="bot-form-cobgen-list" placeholder="Contoh: 159005,100,-78001" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+          </div>
+        </div>
+
         <div class="form-actions" style="margin-top: 20px;">
           <button type="button" class="btn btn-primary" onclick="App.saveBotForm()">💾 Simpan Bot</button>
           <button type="button" class="btn btn-ghost" onclick="App.hideBotForm()">Batal</button>

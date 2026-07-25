@@ -825,6 +825,21 @@ const App = {
     document.getElementById('bot-form-password').value = '';
     document.getElementById('bot-form-proxy-enabled').value = 'false';
     document.getElementById('bot-form-proxy-url').value = '';
+    
+    // Clear custom coordinates & subserver inputs
+    document.getElementById('bot-form-join-cmd').value = '';
+    document.getElementById('bot-form-island-cmd').value = '';
+    document.getElementById('bot-form-ob-x').value = '';
+    document.getElementById('bot-form-ob-y').value = '';
+    document.getElementById('bot-form-ob-z').value = '';
+    document.getElementById('bot-form-chest-x').value = '';
+    document.getElementById('bot-form-chest-y').value = '';
+    document.getElementById('bot-form-chest-z').value = '';
+    document.getElementById('bot-form-stand-x').value = '';
+    document.getElementById('bot-form-stand-y').value = '';
+    document.getElementById('bot-form-stand-z').value = '';
+    document.getElementById('bot-form-cobgen-list').value = '';
+
     document.getElementById('bot-form-title').innerText = '👤 Tambah Bot Baru';
     document.getElementById('bot-form-card').style.display = 'block';
   },
@@ -841,6 +856,35 @@ const App = {
     document.getElementById('bot-form-password').value = botCfg.password || '';
     document.getElementById('bot-form-proxy-enabled').value = botCfg.proxy ? String(botCfg.proxy.enabled) : 'false';
     document.getElementById('bot-form-proxy-url').value = botCfg.proxy ? (botCfg.proxy.url || '') : '';
+    
+    // Populate custom coordinates & subserver inputs
+    document.getElementById('bot-form-join-cmd').value = botCfg.subserver ? (botCfg.subserver.joinCommand || '') : '';
+    document.getElementById('bot-form-island-cmd').value = botCfg.island ? (botCfg.island.createCommand || '') : '';
+    
+    document.getElementById('bot-form-ob-x').value = botCfg.oneblock ? (botCfg.oneblock.x !== undefined ? botCfg.oneblock.x : '') : '';
+    document.getElementById('bot-form-ob-y').value = botCfg.oneblock ? (botCfg.oneblock.y !== undefined ? botCfg.oneblock.y : '') : '';
+    document.getElementById('bot-form-ob-z').value = botCfg.oneblock ? (botCfg.oneblock.z !== undefined ? botCfg.oneblock.z : '') : '';
+    
+    document.getElementById('bot-form-chest-x').value = botCfg.chest ? (botCfg.chest.x !== undefined ? botCfg.chest.x : '') : '';
+    document.getElementById('bot-form-chest-y').value = botCfg.chest ? (botCfg.chest.y !== undefined ? botCfg.chest.y : '') : '';
+    document.getElementById('bot-form-chest-z').value = botCfg.chest ? (botCfg.chest.z !== undefined ? botCfg.chest.z : '') : '';
+
+    const standCoords = botCfg.strategy ? botCfg.strategy.minerStandCoords : null;
+    document.getElementById('bot-form-stand-x').value = standCoords ? (standCoords.x !== undefined ? standCoords.x : '') : '';
+    document.getElementById('bot-form-stand-y').value = standCoords ? (standCoords.y !== undefined ? standCoords.y : '') : '';
+    document.getElementById('bot-form-stand-z').value = standCoords ? (standCoords.z !== undefined ? standCoords.z : '') : '';
+
+    const cobgen = botCfg.strategy ? botCfg.strategy.cobbleGenCoords : null;
+    let cobgenStr = '';
+    if (cobgen) {
+      if (Array.isArray(cobgen)) {
+        cobgenStr = cobgen.map(c => `${c.x},${c.y},${c.z}`).join('; ');
+      } else if (cobgen.x !== undefined) {
+        cobgenStr = `${cobgen.x},${cobgen.y},${cobgen.z}`;
+      }
+    }
+    document.getElementById('bot-form-cobgen-list').value = cobgenStr;
+
     document.getElementById('bot-form-title').innerText = `👤 Edit Bot: ${botCfg.username}`;
     document.getElementById('bot-form-card').style.display = 'block';
   },
@@ -851,6 +895,23 @@ const App = {
     const password = document.getElementById('bot-form-password').value.trim();
     const proxyEnabled = document.getElementById('bot-form-proxy-enabled').value === 'true';
     const proxyUrl = document.getElementById('bot-form-proxy-url').value.trim();
+
+    const joinCmd = document.getElementById('bot-form-join-cmd').value.trim();
+    const islandCmd = document.getElementById('bot-form-island-cmd').value.trim();
+    
+    const obX = document.getElementById('bot-form-ob-x').value.trim();
+    const obY = document.getElementById('bot-form-ob-y').value.trim();
+    const obZ = document.getElementById('bot-form-ob-z').value.trim();
+    
+    const chestX = document.getElementById('bot-form-chest-x').value.trim();
+    const chestY = document.getElementById('bot-form-chest-y').value.trim();
+    const chestZ = document.getElementById('bot-form-chest-z').value.trim();
+    
+    const standX = document.getElementById('bot-form-stand-x').value.trim();
+    const standY = document.getElementById('bot-form-stand-y').value.trim();
+    const standZ = document.getElementById('bot-form-stand-z').value.trim();
+    
+    const cobgenStr = document.getElementById('bot-form-cobgen-list').value.trim();
 
     if (!username) return this.showToast('Username bot wajib diisi', 'error');
 
@@ -865,6 +926,60 @@ const App = {
       },
       enabled: true
     };
+
+    if (joinCmd) {
+      newBot.subserver = {
+        autoJoin: true,
+        joinCommand: joinCmd
+      };
+    }
+
+    if (islandCmd) {
+      newBot.island = {
+        autoCreate: true,
+        createCommand: islandCmd
+      };
+    }
+
+    if (obX !== '' && obY !== '' && obZ !== '') {
+      newBot.oneblock = {
+        x: parseInt(obX, 10),
+        y: parseInt(obY, 10),
+        z: parseInt(obZ, 10)
+      };
+    }
+
+    if (chestX !== '' && chestY !== '' && chestZ !== '') {
+      newBot.chest = {
+        x: parseInt(chestX, 10),
+        y: parseInt(chestY, 10),
+        z: parseInt(chestZ, 10)
+      };
+    }
+
+    if (standX !== '' && standY !== '' && standZ !== '') {
+      newBot.strategy = newBot.strategy || {};
+      newBot.strategy.minerStandCoords = {
+        x: parseInt(standX, 10),
+        y: parseInt(standY, 10),
+        z: parseInt(standZ, 10)
+      };
+    }
+
+    if (cobgenStr) {
+      newBot.strategy = newBot.strategy || {};
+      newBot.strategy.cobbleGenCoords = cobgenStr.split(';').map(part => {
+        const parts = part.trim().split(',');
+        if (parts.length === 3) {
+          return {
+            x: parseInt(parts[0], 10),
+            y: parseInt(parts[1], 10),
+            z: parseInt(parts[2], 10)
+          };
+        }
+        return null;
+      }).filter(Boolean);
+    }
 
     if (idx === -1) {
       this.config.bots.push(newBot);

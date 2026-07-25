@@ -16,7 +16,7 @@
   },
   "subserver": {
     "autoJoin": true,
-    "joinCommand": "/oneblock",
+    "joinCommand": "/server oneblock2",
     "delayAfterLoginMs": 3000
   },
   "island": {
