@@ -206,6 +206,7 @@ class BotInstance {
     // Durability tracking context
     this.durabilityHistory = [];
     this.lastToolType = null;
+    this.reconnectDelayOverride = null;
   }
 
   // Wrapper to execute callback within AsyncLocalStorage store context
@@ -623,7 +624,14 @@ class BotInstance {
 
     // Event: Kicked or Disconnected
     this.bot.on('kicked', this.bind((reason) => {
-      console.warn(`[System] Kicked from server. Reason:`, reason);
+      const reasonStr = typeof reason === 'string' ? reason : JSON.stringify(reason);
+      console.warn(`[System] Kicked from server. Reason:`, reasonStr);
+      
+      const lower = reasonStr.toLowerCase();
+      if (lower.includes('already online') || lower.includes('another location') || lower.includes('remote proxy')) {
+        console.warn(`[System Warning] Dual session detected. Increasing reconnect delay to 30s to allow session clear...`);
+        this.reconnectDelayOverride = 30000;
+      }
     }));
 
     this.bot.on('end', this.bind(() => {
@@ -708,7 +716,9 @@ class BotInstance {
 
     this.clearAllTimeouts();
 
-    const delay = this.config.strategy.reconnectDelayMs || 10000;
+    const baseDelay = this.config.strategy.reconnectDelayMs || 10000;
+    const delay = this.reconnectDelayOverride || baseDelay;
+    this.reconnectDelayOverride = null; // reset
     console.log(`[Auto-Reconnect] Reconnecting in ${delay / 1000} seconds...`);
 
     this.setTimeoutTracked(() => {
