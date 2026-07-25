@@ -948,6 +948,8 @@ class BotInstance {
     if (settings.yLevel !== undefined) this.config.floorPlacer.yLevel = parseInt(settings.yLevel, 10);
     if (settings.chest !== undefined) this.config.floorPlacer.chest = settings.chest;
     if (settings.blockTypes !== undefined) this.config.floorPlacer.blockTypes = settings.blockTypes;
+    if (settings.useCustomBounds !== undefined) this.config.floorPlacer.useCustomBounds = settings.useCustomBounds;
+    if (settings.bounds !== undefined) this.config.floorPlacer.bounds = settings.bounds;
     
     if (this.floorPlacer) {
       this.floorPlacer.config = this.config;

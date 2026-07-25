@@ -163,6 +163,13 @@ const App = {
     }
   },
 
+  toggleCustomBoundsFields(checked) {
+    const row = document.getElementById('floor-bounds-row');
+    if (row) {
+      row.style.display = checked ? 'flex' : 'none';
+    }
+  },
+
   async saveFloorSettings() {
     if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
     const radius = parseInt(document.getElementById('floor-radius').value, 10);
@@ -171,14 +178,26 @@ const App = {
     const cy = parseInt(document.getElementById('floor-chest-y').value, 10);
     const cz = parseInt(document.getElementById('floor-chest-z').value, 10);
 
+    const useCustomBounds = document.getElementById('floor-custom-bounds-toggle').checked;
+    const minX = parseInt(document.getElementById('floor-min-x').value, 10);
+    const maxX = parseInt(document.getElementById('floor-max-x').value, 10);
+    const minZ = parseInt(document.getElementById('floor-min-z').value, 10);
+    const maxZ = parseInt(document.getElementById('floor-max-z').value, 10);
+
     if (isNaN(radius) || isNaN(yLevel) || isNaN(cx) || isNaN(cy) || isNaN(cz)) {
       return this.showToast('Mohon masukkan angka koordinat & radius dengan benar', 'error');
+    }
+
+    if (useCustomBounds && (isNaN(minX) || isNaN(maxX) || isNaN(minZ) || isNaN(maxZ))) {
+      return this.showToast('Mohon masukkan angka koordinat batas kustom dengan benar', 'error');
     }
 
     const settings = {
       radius,
       yLevel,
-      chest: { x: cx, y: cy, z: cz }
+      chest: { x: cx, y: cy, z: cz },
+      useCustomBounds,
+      bounds: { minX, maxX, minZ, maxZ }
     };
 
     // Save to configuration object in memory
@@ -191,6 +210,8 @@ const App = {
       targetObj.floorPlacer.radius = radius;
       targetObj.floorPlacer.yLevel = yLevel;
       targetObj.floorPlacer.chest = { x: cx, y: cy, z: cz };
+      targetObj.floorPlacer.useCustomBounds = useCustomBounds;
+      targetObj.floorPlacer.bounds = { minX, maxX, minZ, maxZ };
     }
 
     try {
@@ -605,12 +626,29 @@ const App = {
       const cyInput = document.getElementById('floor-chest-y');
       const czInput = document.getElementById('floor-chest-z');
       
+      const boundsToggle = document.getElementById('floor-custom-bounds-toggle');
+      const minXInput = document.getElementById('floor-min-x');
+      const maxXInput = document.getElementById('floor-max-x');
+      const minZInput = document.getElementById('floor-min-z');
+      const maxZInput = document.getElementById('floor-max-z');
+
+      if (document.activeElement !== boundsToggle) {
+        boundsToggle.checked = !!fp.useCustomBounds;
+        this.toggleCustomBoundsFields(!!fp.useCustomBounds);
+      }
+      
       if (document.activeElement !== rInput && fp.radius !== undefined) rInput.value = fp.radius;
       if (document.activeElement !== yInput && fp.yLevel !== undefined) yInput.value = fp.yLevel;
       if (fp.chest) {
         if (document.activeElement !== cxInput && fp.chest.x !== undefined) cxInput.value = fp.chest.x;
         if (document.activeElement !== cyInput && fp.chest.y !== undefined) cyInput.value = fp.chest.y;
         if (document.activeElement !== czInput && fp.chest.z !== undefined) czInput.value = fp.chest.z;
+      }
+      if (fp.bounds) {
+        if (document.activeElement !== minXInput && fp.bounds.minX !== undefined) minXInput.value = fp.bounds.minX;
+        if (document.activeElement !== maxXInput && fp.bounds.maxX !== undefined) maxXInput.value = fp.bounds.maxX;
+        if (document.activeElement !== minZInput && fp.bounds.minZ !== undefined) minZInput.value = fp.bounds.minZ;
+        if (document.activeElement !== maxZInput && fp.bounds.maxZ !== undefined) maxZInput.value = fp.bounds.maxZ;
       }
 
       const placed = fp.placed || 0;
@@ -621,6 +659,8 @@ const App = {
     } else {
       document.getElementById('floor-placer-toggle').checked = false;
       document.getElementById('floor-status-text').innerText = 'Nonaktif';
+      document.getElementById('floor-custom-bounds-toggle').checked = false;
+      this.toggleCustomBoundsFields(false);
       document.getElementById('floor-placer-progress-text').innerText = 'Progres: --';
       document.getElementById('floor-progress-bar').style.width = '0%';
     }
@@ -629,6 +669,8 @@ const App = {
   renderOfflineStatus() {
     document.getElementById('floor-placer-toggle').checked = false;
     document.getElementById('floor-status-text').innerText = 'Nonaktif';
+    document.getElementById('floor-custom-bounds-toggle').checked = false;
+    this.toggleCustomBoundsFields(false);
     document.getElementById('floor-placer-progress-text').innerText = 'Progres: --';
     document.getElementById('floor-progress-bar').style.width = '0%';
 

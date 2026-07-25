@@ -167,6 +167,32 @@
         </div>
       </div>
 
+      <!-- Custom Bounds Toggle -->
+      <div style="margin-top: 12px; display: flex; align-items: center; gap: 8px;">
+        <input type="checkbox" id="floor-custom-bounds-toggle" onchange="App.toggleCustomBoundsFields(this.checked)" style="accent-color: var(--accent); cursor: pointer;" />
+        <label for="floor-custom-bounds-toggle" style="font-size: 0.85rem; color: var(--text-secondary); cursor: pointer; user-select: none;">Gunakan Batas Kustom (Asimetris / Sesuai Border)</label>
+      </div>
+
+      <!-- Custom Bounds Coordinates Row -->
+      <div class="form-row" id="floor-bounds-row" style="display: none; gap: 10px; margin-top: 12px; flex-wrap: wrap;">
+        <div class="form-group" style="flex: 1; min-width: 80px;">
+          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Min X</label>
+          <input type="number" id="floor-min-x" placeholder="Min X" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 80px;">
+          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Max X</label>
+          <input type="number" id="floor-max-x" placeholder="Max X" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 80px;">
+          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Min Z</label>
+          <input type="number" id="floor-min-z" placeholder="Min Z" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 80px;">
+          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Max Z</label>
+          <input type="number" id="floor-max-z" placeholder="Max Z" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+        </div>
+      </div>
+
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; gap: 10px;">
         <button class="btn btn-sm" onclick="App.saveFloorSettings()" style="padding: 8px 16px; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71;">💾 Simpan Pengaturan</button>
         <div style="text-align: right; font-size: 0.85rem; color: var(--text-secondary);" id="floor-placer-progress-text">Progres: --</div>

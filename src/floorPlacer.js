@@ -87,18 +87,31 @@ class FloorPlacer {
 
   // Scans the bounding box to find all empty slots at target Y level
   scanArea() {
-    const radius = this.config.floorPlacer.radius || 5;
     const yLevel = this.config.floorPlacer.yLevel || 98;
-    const center = this.config.oneblock;
+    const fp = this.config.floorPlacer;
+    
+    let minX, maxX, minZ, maxZ;
+    
+    if (fp.useCustomBounds && fp.bounds) {
+      minX = parseInt(fp.bounds.minX, 10);
+      maxX = parseInt(fp.bounds.maxX, 10);
+      minZ = parseInt(fp.bounds.minZ, 10);
+      maxZ = parseInt(fp.bounds.maxZ, 10);
+    } else {
+      const radius = fp.radius || 5;
+      const center = this.config.oneblock;
+      minX = center.x - radius;
+      maxX = center.x + radius;
+      minZ = center.z - radius;
+      maxZ = center.z + radius;
+    }
     
     const emptySlots = [];
     let totalSlots = 0;
 
-    for (let dx = -radius; dx <= radius; dx++) {
-      for (let dz = -radius; dz <= radius; dz++) {
+    for (let tx = minX; tx <= maxX; tx++) {
+      for (let tz = minZ; tz <= maxZ; tz++) {
         totalSlots++;
-        const tx = center.x + dx;
-        const tz = center.z + dz;
         
         const block = this.bot.blockAt(vec3(tx, yLevel, tz));
         if (!block || block.name === 'air' || block.name === 'water' || block.name === 'lava') {
