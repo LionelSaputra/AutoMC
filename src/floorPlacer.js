@@ -359,6 +359,21 @@ class FloorPlacer {
           continue;
         }
 
+        // DOUBLE CHECK: Is the target position already filled now that chunks have loaded?
+        const checkTarget = this.bot.blockAt(target.pos);
+        if (
+          checkTarget && 
+          checkTarget.name !== 'air' && 
+          checkTarget.name !== 'cave_air' && 
+          checkTarget.name !== 'void_air' &&
+          checkTarget.name !== 'water' &&
+          checkTarget.name !== 'lava'
+        ) {
+          console.log(`[FloorPlacer] Target at (${target.pos.x}, ${target.pos.y}, ${target.pos.z}) was already filled after pathing. Skipping...`);
+          await this.sleep(100);
+          continue;
+        }
+
         // Equip the block
         try {
           await this.bot.equip(blockItem.type, 'hand');
