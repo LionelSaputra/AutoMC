@@ -835,10 +835,56 @@ const App = {
   },
 
   // ─── CONFIGURATION MANAGER ─────────────────────────────────────────────────
+  _saveBotsToLocalStorage() {
+    try {
+      if (this.config && this.config.bots) {
+        localStorage.setItem('mc_bot_extra_bots', JSON.stringify(this.config.bots));
+      }
+    } catch (_) {}
+  },
+
+  _loadBotsFromLocalStorage() {
+    try {
+      const raw = localStorage.getItem('mc_bot_extra_bots');
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return [];
+  },
+
   async loadConfig() {
     try {
       const res = await fetch('/api/config');
       this.config = await res.json();
+
+      // Restore extra bots from localStorage if server lost them (e.g. Railway restart)
+      const localBots = this._loadBotsFromLocalStorage();
+      if (localBots.length > 0) {
+        if (!this.config.bots || this.config.bots.length === 0) {
+          this.config.bots = localBots;
+          // Push restored bots back to server immediately
+          await fetch('/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.config)
+          });
+          this.showToast('Bot tambahan dipulihkan dari backup lokal ✅', 'success');
+        } else {
+          // Merge: add any localStorage bots not already in server list
+          const serverUsernames = this.config.bots.map(b => b.username);
+          const missing = localBots.filter(b => !serverUsernames.includes(b.username));
+          if (missing.length > 0) {
+            this.config.bots = [...this.config.bots, ...missing];
+            await fetch('/api/config', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(this.config)
+            });
+          }
+          // Always sync localStorage to match server
+          this._saveBotsToLocalStorage();
+        }
+      }
+
       this.renderConfigForm();
       this.renderFeaturesGrid();
       this.renderPricingTable();
@@ -993,6 +1039,8 @@ const App = {
         body: JSON.stringify(this.config)
       });
       const data = await res.json();
+      // Always sync bots to localStorage after any save
+      this._saveBotsToLocalStorage();
       if (data.ok) {
         this.showToast('Config berhasil disimpan', 'success');
       } else {
