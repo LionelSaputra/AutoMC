@@ -151,7 +151,15 @@ class FloorPlacer {
     for (const offset of offsets) {
       const adjPos = vec3(x + offset.vec.x, y + offset.vec.y, z + offset.vec.z);
       const block = this.bot.blockAt(adjPos);
-      if (block && block.name !== 'air' && block.name !== 'water' && block.name !== 'lava') {
+      if (
+        block && 
+        typeof block.name === 'string' && 
+        block.name !== 'air' && 
+        block.name !== 'cave_air' && 
+        block.name !== 'void_air' && 
+        block.name !== 'water' && 
+        block.name !== 'lava'
+      ) {
         return {
           refBlock: block,
           faceVector: offset.face
@@ -322,7 +330,15 @@ class FloorPlacer {
             const bx = Math.floor(target.pos.x) + dx;
             const bz = Math.floor(target.pos.z) + dz;
             const b = this.bot.blockAt(vec3(bx, target.pos.y, bz));
-            if (b && b.name !== 'air') {
+            if (
+              b && 
+              typeof b.name === 'string' && 
+              b.name !== 'air' && 
+              b.name !== 'cave_air' && 
+              b.name !== 'void_air' &&
+              b.name !== 'water' &&
+              b.name !== 'lava'
+            ) {
               solidBlocks.push(vec3(bx, target.pos.y + 1, bz)); // standing position is Y+1
             }
           }

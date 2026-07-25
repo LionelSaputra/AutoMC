@@ -324,6 +324,48 @@ const App = {
     this.renderInventory();
     this.filterLogs();
     this.renderFeaturesGrid();
+    this.loadFloorSettingsIntoForm();
+  },
+
+  loadFloorSettingsIntoForm() {
+    if (!this.config) return;
+    const botList = this.config.bots || [];
+    const botIdx = botList.findIndex(b => b.username === this.selectedBotUsername);
+    const targetObj = (botIdx !== -1) ? this.config.bots[botIdx] : this.config;
+    
+    const fp = targetObj.floorPlacer || {};
+    
+    const rInput = document.getElementById('floor-radius');
+    const yInput = document.getElementById('floor-yLevel');
+    const cxInput = document.getElementById('floor-chest-x');
+    const cyInput = document.getElementById('floor-chest-y');
+    const czInput = document.getElementById('floor-chest-z');
+    
+    const boundsToggle = document.getElementById('floor-custom-bounds-toggle');
+    const minXInput = document.getElementById('floor-min-x');
+    const maxXInput = document.getElementById('floor-max-x');
+    const minZInput = document.getElementById('floor-min-z');
+    const maxZInput = document.getElementById('floor-max-z');
+
+    if (rInput) rInput.value = fp.radius !== undefined ? fp.radius : 5;
+    if (yInput) yInput.value = fp.yLevel !== undefined ? fp.yLevel : 98;
+    
+    const chest = fp.chest || targetObj.chest || {};
+    if (cxInput) cxInput.value = chest.x !== undefined ? chest.x : '';
+    if (cyInput) cyInput.value = chest.y !== undefined ? chest.y : '';
+    if (czInput) czInput.value = chest.z !== undefined ? chest.z : '';
+    
+    const useCustomBounds = !!fp.useCustomBounds;
+    if (boundsToggle) {
+      boundsToggle.checked = useCustomBounds;
+      this.toggleCustomBoundsFields(useCustomBounds);
+    }
+    
+    const bounds = fp.bounds || {};
+    if (minXInput) minXInput.value = bounds.minX !== undefined ? bounds.minX : '';
+    if (maxXInput) maxXInput.value = bounds.maxX !== undefined ? bounds.maxX : '';
+    if (minZInput) minZInput.value = bounds.minZ !== undefined ? bounds.minZ : '';
+    if (maxZInput) maxZInput.value = bounds.maxZ !== undefined ? bounds.maxZ : '';
   },
 
   // ─── CHARTS & GRAPHS ───────────────────────────────────────────────────────
@@ -636,20 +678,7 @@ const App = {
         boundsToggle.checked = !!fp.useCustomBounds;
         this.toggleCustomBoundsFields(!!fp.useCustomBounds);
       }
-      
-      if (document.activeElement !== rInput && fp.radius !== undefined) rInput.value = fp.radius;
-      if (document.activeElement !== yInput && fp.yLevel !== undefined) yInput.value = fp.yLevel;
-      if (fp.chest) {
-        if (document.activeElement !== cxInput && fp.chest.x !== undefined) cxInput.value = fp.chest.x;
-        if (document.activeElement !== cyInput && fp.chest.y !== undefined) cyInput.value = fp.chest.y;
-        if (document.activeElement !== czInput && fp.chest.z !== undefined) czInput.value = fp.chest.z;
-      }
-      if (fp.bounds) {
-        if (document.activeElement !== minXInput && fp.bounds.minX !== undefined) minXInput.value = fp.bounds.minX;
-        if (document.activeElement !== maxXInput && fp.bounds.maxX !== undefined) maxXInput.value = fp.bounds.maxX;
-        if (document.activeElement !== minZInput && fp.bounds.minZ !== undefined) minZInput.value = fp.bounds.minZ;
-        if (document.activeElement !== maxZInput && fp.bounds.maxZ !== undefined) maxZInput.value = fp.bounds.maxZ;
-      }
+      // Inputs value overrides removed from status polling to prevent race reset bug.
 
       const placed = fp.placed || 0;
       const total = fp.total || 0;
@@ -917,6 +946,7 @@ const App = {
       this.renderPricingTable();
       this.updateBotSelector();
       this.renderBotsList();
+      this.loadFloorSettingsIntoForm();
     } catch (e) {
       this.showToast('Gagal memuat config.json', 'error');
     }
