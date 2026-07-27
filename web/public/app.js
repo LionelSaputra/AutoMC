@@ -282,7 +282,7 @@ const App = {
 
         // Default selected bot to first available if not set
         if (!this.selectedBotUsername && this.botsStatus.length > 0) {
-          this.selectedBotUsername = this.botsStatus[0].username;
+          this.selectBot(this.botsStatus[0].username);
         }
 
         const activeBotStatus = this.botsStatus.find(b => b.username === this.selectedBotUsername);
@@ -348,6 +348,12 @@ const App = {
       this.botStatus = { running: false, phase: 'offline' };
       this.renderOfflineStatus();
     }
+    
+    const preview = document.getElementById('log-preview');
+    if (preview) {
+      preview.innerHTML = '';
+    }
+
     this.renderInventory();
     this.filterLogs();
     this.renderFeaturesGrid();
@@ -749,27 +755,26 @@ const App = {
     document.getElementById('bot-tool-est').innerText = 'Bot sedang offline';
   },
 
-  // ─── BOTS LIST & MANAGEMENT (CRUD) ─────────────────────────────────────────
   renderBotsList() {
     const tbody = document.getElementById('bots-tbody');
     if (!tbody) return;
 
     const botConfigs = [];
     if (this.config) {
-      // Main fallback bot
-      botConfigs.push({
-        username: this.config.server.username,
-        proxy: this.config.proxy,
-        enabled: true,
-        isFallback: true
-      });
-
-      // Additional custom bots
-      if (this.config.bots && Array.isArray(this.config.bots)) {
+      const hasCustomBots = this.config.bots && Array.isArray(this.config.bots) && this.config.bots.length > 0;
+      
+      if (!hasCustomBots) {
+        // Main fallback bot
+        botConfigs.push({
+          username: this.config.server.username,
+          proxy: this.config.proxy,
+          enabled: true,
+          isFallback: true
+        });
+      } else {
+        // Additional custom bots
         this.config.bots.forEach((b, idx) => {
-          if (b.username !== this.config.server.username) {
-            botConfigs.push(Object.assign({}, b, { origIndex: idx }));
-          }
+          botConfigs.push(Object.assign({}, b, { origIndex: idx }));
         });
       }
     }
@@ -1133,6 +1138,12 @@ const App = {
 
     document.getElementById('cfg-join-cmd').value = this.config.subserver.joinCommand || '';
     document.getElementById('cfg-join-delay').value = this.config.subserver.delayAfterLoginMs || 3000;
+
+    // Update copyable JSON block
+    const textarea = document.getElementById('cfg-json-output');
+    if (textarea) {
+      textarea.value = JSON.stringify(this.config, null, 2);
+    }
   },
 
   async saveConfig() {
@@ -1240,6 +1251,13 @@ const App = {
       const data = await res.json();
       // Always sync config to localStorage after any save
       this._saveConfigToLocalStorage();
+
+      // Update copyable JSON block
+      const textarea = document.getElementById('cfg-json-output');
+      if (textarea) {
+        textarea.value = JSON.stringify(this.config, null, 2);
+      }
+
       if (data.ok) {
         this.showToast('Config berhasil disimpan', 'success');
       } else {
@@ -1248,6 +1266,20 @@ const App = {
     } catch (e) {
       this.showToast('Gagal terhubung ke server', 'error');
     }
+  },
+
+  copyConfigJson() {
+    const textarea = document.getElementById('cfg-json-output');
+    if (!textarea || !textarea.value) {
+      return this.showToast('Tidak ada data konfigurasi untuk disalin', 'error');
+    }
+    navigator.clipboard.writeText(textarea.value)
+      .then(() => {
+        this.showToast('JSON Konfigurasi berhasil disalin ke clipboard! ✅', 'success');
+      })
+      .catch(err => {
+        this.showToast('Gagal menyalin otomatis. Silakan salin teks secara manual.', 'error');
+      });
   },
 
   // ─── FEATURES TOGGLE ───────────────────────────────────────────────────────
@@ -1271,6 +1303,7 @@ const App = {
       { key: 'strategy.autoSmelt', name: 'Auto Smelting', desc: 'Membakar raw ores (besi, emas, tembaga) menggunakan Furnace terdekat secara otomatis.' },
       { key: 'strategy.bypassIsOnIslandCheck', name: 'Bypass Island Verification', desc: 'Langsung mulai mining tanpa menunggu status pulau terdeteksi dari chat.' },
       { key: 'strategy.farmMode', name: 'Cobble Generator Mode', desc: 'Gunakan mode generator cobblestone/batu biasa (bukan OneBlock).' },
+      { key: 'strategy.disablePositionLock', name: 'Disable Position Lock (Piston Push)', desc: 'Matikan kunci posisi berdiri agar bot bisa didorong oleh piston tanpa memaksa jalan kembali.' },
       { key: 'floorPlacer.enabled', name: 'Auto Floor Placer', desc: 'Membangun lantai/platform di sekitar OneBlock secara otomatis menggunakan blok dari chest.' }
     ];
 
@@ -1341,6 +1374,7 @@ const App = {
       { key: 'strategy.autoSmelt', elemId: 'feature-strategy-autoSmelt' },
       { key: 'strategy.bypassIsOnIslandCheck', elemId: 'feature-strategy-bypassIsOnIslandCheck' },
       { key: 'strategy.farmMode', elemId: 'feature-strategy-farmMode' },
+      { key: 'strategy.disablePositionLock', elemId: 'feature-strategy-disablePositionLock' },
       { key: 'floorPlacer.enabled', elemId: 'feature-floorPlacer-enabled' }
     ];
 

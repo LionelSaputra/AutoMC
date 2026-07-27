@@ -82,15 +82,36 @@ class IslandAutomator {
   }
 
   /**
-  /**
-   * Calculates the exact OneBlock center coordinate based on the island grid coordinates.
+   * Calculates the exact OneBlock center coordinate based on the island grid coordinates,
+   * respecting configured custom coordinates.
+   * @param {vec3.Vec3} configuredPos - The configured custom oneblock coordinates from bot config.
    * @returns {vec3.Vec3}
    */
-  autoDetectOneBlock() {
+  autoDetectOneBlock(configuredPos) {
     const pos = this.bot.entity.position;
-    // Island coordinates on Paper/Spigot skyblock servers are aligned to multiples of 1000 blocks
+    if (!pos) return configuredPos;
+
     const gridX = Math.round(pos.x / 1000) * 1000;
     const gridZ = Math.round(pos.z / 1000) * 1000;
+
+    // If bot is in lobby (grid is 0, 0), do not overwrite config coordinates
+    if (gridX === 0 && gridZ === 0) {
+      if (configuredPos && (configuredPos.x !== 0 || configuredPos.z !== 0)) {
+        return configuredPos;
+      }
+    }
+
+    // Check if configured position belongs to the current island grid
+    if (configuredPos && (configuredPos.x !== 0 || configuredPos.z !== 0)) {
+      const configGridX = Math.round(configuredPos.x / 1000) * 1000;
+      const configGridZ = Math.round(configuredPos.z / 1000) * 1000;
+      if (gridX === configGridX && gridZ === configGridZ) {
+        // If config grid matches bot's current island grid, use the exact configured position
+        return configuredPos;
+      }
+    }
+
+    // Otherwise, fallback to the mathematical center of this island grid
     const targetPos = vec3(gridX, 99, gridZ);
 
     if (!this._lastDetectedPos || this._lastDetectedPos.x !== targetPos.x || this._lastDetectedPos.z !== targetPos.z) {

@@ -216,8 +216,12 @@ app.post('/api/floor/configure', async (req, res) => {
 // ── API: Config ───────────────────────────────────────────────────────────────
 app.get('/api/config', (req, res) => {
   try {
-    const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
-    res.json(cfg);
+    if (_botController && typeof _botController.getConfig === 'function') {
+      res.json(_botController.getConfig());
+    } else {
+      const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+      res.json(cfg);
+    }
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

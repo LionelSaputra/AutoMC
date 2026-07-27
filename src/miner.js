@@ -247,7 +247,7 @@ class Miner {
 
     // If a manual standing position is defined in the config, walk to it before searching target blocks
     const standCoords = this.config.strategy.minerStandCoords;
-    if (standCoords) {
+    if (standCoords && this.config.strategy.disablePositionLock !== true) {
       const standPos = vec3(standCoords.x, standCoords.y, standCoords.z);
       const botPos = this.bot.entity.position;
       if (botPos.distanceTo(standPos) > 100) {
@@ -367,7 +367,7 @@ class Miner {
         }
 
         if (this.islandAutomator) {
-          const newPos = this.islandAutomator.autoDetectOneBlock();
+          const newPos = this.islandAutomator.autoDetectOneBlock(this.oneblockPos);
           if (newPos) {
             this.oneblockPos = newPos;
             block = this.bot.blockAt(newPos);
@@ -389,7 +389,7 @@ class Miner {
     this._consecutiveAirTicks = 0; // reset on valid block
 
     // If no manual standing position, check if bot is directly on target position
-    if (!this.config.strategy.minerStandCoords) {
+    if (!this.config.strategy.minerStandCoords && this.config.strategy.disablePositionLock !== true) {
       const currentBotPos = this.bot.entity.position;
       if (Math.floor(currentBotPos.x) === targetPos.x && Math.floor(currentBotPos.z) === targetPos.z) {
         const safePos = this.findSafeStandingPosition(targetPos);

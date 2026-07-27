@@ -8,6 +8,7 @@ const mc = require('minecraft-protocol');
 const fs = require('fs');
 const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
+const vec3 = require('vec3');
 
 const ProfitEngine = require('./src/profitEngine');
 const InventoryManager = require('./src/inventoryManager');
@@ -98,6 +99,12 @@ if (process.env.BOT_CONFIG_JSON) {
   try {
     config = JSON.parse(process.env.BOT_CONFIG_JSON);
     originalLog('[System] Loaded configuration from BOT_CONFIG_JSON environment variable.');
+    try {
+      fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+      originalLog('[System] Synchronized BOT_CONFIG_JSON to config.json on disk.');
+    } catch (fsErr) {
+      originalLog('[System] Warning: Failed to write BOT_CONFIG_JSON to disk:', fsErr.message);
+    }
   } catch (err) {
     originalLog('[System] Failed to parse BOT_CONFIG_JSON environment variable:', err.message);
   }
@@ -141,13 +148,15 @@ if (process.env.BOT_SUB_AUTO) {
 // Active Bots Map (username -> BotInstance)
 const activeBotsMap = new Map();
 
-/**
- * Returns active bot configurations list (supporting fallback to single bot)
- */
 function getActiveBotList() {
+  // If bots array has elements, only use the bots array so all bots can be fully managed
+  if (config.bots && Array.isArray(config.bots) && config.bots.length > 0) {
+    return config.bots;
+  }
+
   const list = [];
   
-  if (config.server && config.server.username) {
+  if (config.server && config.server.username && config.server.username !== 'YourMinecraftUsername') {
     list.push({
       username: config.server.username,
       password: config.authSystem.password,
@@ -155,14 +164,6 @@ function getActiveBotList() {
       enabled: true,
       isMain: true
     });
-  }
-
-  if (config.bots && Array.isArray(config.bots)) {
-    for (const b of config.bots) {
-      if (b.username !== config.server.username) {
-        list.push(b);
-      }
-    }
   }
   
   return list;
@@ -380,6 +381,27 @@ class BotInstance {
       connect: connectFn
     });
 
+    // Override EventEmitter methods on bot to preserve AsyncLocalStorage context
+    const originalOn = this.bot.on;
+    this.bot.on = (event, listener) => {
+      return originalOn.call(this.bot, event, this.bind(listener));
+    };
+    this.bot.addListener = this.bot.on;
+
+    const originalOnce = this.bot.once;
+    this.bot.once = (event, listener) => {
+      return originalOnce.call(this.bot, event, this.bind(listener));
+    };
+
+    // Wrap inventory event emitter if available
+    if (this.bot.inventory) {
+      const originalInvOn = this.bot.inventory.on;
+      this.bot.inventory.on = (event, listener) => {
+        return originalInvOn.call(this.bot.inventory, event, this.bind(listener));
+      };
+      this.bot.inventory.addListener = this.bot.inventory.on;
+    }
+
     // Enforce realistic vanilla brand channel message on login (Anti-Bot bypass)
     this.bot.once('login', () => {
       console.log(`[System] Logged in. Enforcing client brand 'vanilla'...`);
@@ -467,7 +489,8 @@ class BotInstance {
 
       const runLoops = () => {
         if (this.miner) {
-          const detectedPos = this.islandAutomator.autoDetectOneBlock();
+          const configPos = this.config.oneblock ? vec3(this.config.oneblock.x, this.config.oneblock.y, this.config.oneblock.z) : null;
+          const detectedPos = this.islandAutomator.autoDetectOneBlock(configPos);
           if (detectedPos) {
             this.miner.setTargetPosition(detectedPos);
           }
@@ -761,7 +784,8 @@ class BotInstance {
       case '!start':
         console.log(`[Remote Control] Starting miner loop...`);
         if (this.islandAutomator) {
-          const pos = this.islandAutomator.autoDetectOneBlock();
+          const configPos = this.config.oneblock ? vec3(this.config.oneblock.x, this.config.oneblock.y, this.config.oneblock.z) : null;
+          const pos = this.islandAutomator.autoDetectOneBlock(configPos);
           if (pos) this.miner.setTargetPosition(pos);
         }
         this.miner.start();
@@ -1227,6 +1251,9 @@ const dashboardController = {
     const botInst = activeBotsMap.get(username);
     if (!botInst) throw new Error(`Bot ${username} is offline`);
     await botInst.configureFloorPlacer(settings);
+  },
+  getConfig: () => {
+    return config;
   },
   updateConfig: (newConfig) => {
     for (const key in config) {
