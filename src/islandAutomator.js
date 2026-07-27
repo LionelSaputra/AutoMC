@@ -6,9 +6,10 @@
 const vec3 = require('vec3');
 
 class IslandAutomator {
-  constructor(bot, config) {
+  constructor(bot, config, botInstance = null) {
     this.bot = bot;
     this.config = config;
+    this.botInstance = botInstance;
     this.autoCreate = config.island ? config.island.autoCreate : true;
     this.targetGuiSlot = config.island ? config.island.guiSlot : 11;
     this.targetItemKeywords = config.island ? config.island.guiKeywords : ['oneblock', 'normal', 'create', 'buat'];
@@ -91,8 +92,11 @@ class IslandAutomator {
     const pos = this.bot.entity.position;
     if (!pos) return configuredPos;
 
-    // If bot is in lobby / hub / spawn (typically Y < 80), do not overwrite config coordinates
-    if (pos.y < 80) {
+    // Check if bot is on the subserver
+    const onSubserver = this.botInstance ? this.botInstance.hasJoinedSubserver : false;
+
+    // If bot is not yet on the subserver, do not overwrite/detect (avoid lobby coordinates)
+    if (!onSubserver) {
       return configuredPos || null;
     }
 
@@ -116,8 +120,8 @@ class IslandAutomator {
       }
     }
 
-    // Otherwise, fallback to the mathematical center of this island grid
-    const targetPos = vec3(gridX, 99, gridZ);
+    // Otherwise, fallback to the mathematical center of this island grid at bot's feet height
+    const targetPos = vec3(gridX, Math.floor(pos.y), gridZ);
 
     if (!this._lastDetectedPos || this._lastDetectedPos.x !== targetPos.x || this._lastDetectedPos.z !== targetPos.z) {
       console.log(`[Island Automator] Mathematical OneBlock center located at (${targetPos.x}, ${targetPos.y}, ${targetPos.z})`);

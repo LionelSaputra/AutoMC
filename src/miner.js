@@ -275,10 +275,32 @@ class Miner {
       return;
     }
 
+    // Auto-correct common single-digit typos (e.g. 48xxx instead of 43xxx, difference of 5000)
+    const checkAndCorrectTypo = (val, axis = 'x') => {
+      const bp = this.bot.entity.position;
+      if (!bp) return val;
+      
+      const currentVal = axis === 'x' ? bp.x : bp.z;
+      const diff = val - currentVal;
+      
+      // If the difference is roughly +/- 5000, it's a common typo or grid alignment offset
+      if (diff > 4500 && diff < 5500) {
+        console.log(`[Miner Auto-Correct] Corrected ${axis.toUpperCase()} coordinate typo (+5000 offset): adjusted ${val} to ${val - 5000}`);
+        return val - 5000;
+      }
+      if (diff > -5500 && diff < -4500) {
+        console.log(`[Miner Auto-Correct] Corrected ${axis.toUpperCase()} coordinate typo (-5000 offset): adjusted ${val} to ${val + 5000}`);
+        return val + 5000;
+      }
+      return val;
+    };
+
     // If a manual standing position is defined in the config, walk to it before searching target blocks
     const standCoords = this.config.strategy.minerStandCoords;
     if (standCoords && this.config.strategy.disablePositionLock !== true) {
-      const standPos = vec3(standCoords.x, standCoords.y, standCoords.z);
+      const correctedX = checkAndCorrectTypo(standCoords.x, 'x');
+      const correctedZ = checkAndCorrectTypo(standCoords.z, 'z');
+      const standPos = vec3(correctedX, standCoords.y, correctedZ);
       const botPos = this.bot.entity.position;
       if (botPos.distanceTo(standPos) > 100) {
         // Too far to walk manually, wait until teleported/transferred there
@@ -297,11 +319,14 @@ class Miner {
     if (farmMode === 'COBBLE_GEN') {
       const configCoords = this.config.strategy.cobbleGenCoords;
       if (configCoords) {
-        if (Array.isArray(configCoords)) {
-          targetPositions = configCoords.map(c => vec3(c.x, c.y, c.z));
-        } else {
-          targetPositions = [vec3(configCoords.x, configCoords.y, configCoords.z)];
-        }
+        let coordsList = Array.isArray(configCoords) ? configCoords : [configCoords];
+        // Apply coordinate typo correction
+        coordsList = coordsList.map(c => ({
+          x: checkAndCorrectTypo(c.x, 'x'),
+          y: c.y,
+          z: checkAndCorrectTypo(c.z, 'z')
+        }));
+        targetPositions = coordsList.map(c => vec3(c.x, c.y, c.z));
       } else {
         if (!this.cobbleGenPos) {
           const detected = this.autoDetectCobbleGen();
@@ -314,7 +339,10 @@ class Miner {
         }
       }
     } else {
-      targetPositions = [this.oneblockPos];
+      // Apply coordinate typo correction to OneBlock position
+      const correctedOBX = checkAndCorrectTypo(this.oneblockPos.x, 'x');
+      const correctedOBZ = checkAndCorrectTypo(this.oneblockPos.z, 'z');
+      targetPositions = [vec3(correctedOBX, this.oneblockPos.y, correctedOBZ)];
     }
 
     if (targetPositions.length === 0) {

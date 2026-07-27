@@ -463,7 +463,7 @@ class BotInstance {
 
     const profitEngine = new ProfitEngine(this.config);
     this.inventoryManager = new InventoryManager(this.bot, profitEngine, this.config);
-    this.islandAutomator = new IslandAutomator(this.bot, this.config);
+    this.islandAutomator = new IslandAutomator(this.bot, this.config, this);
     this.miner = new Miner(this.bot, this.inventoryManager, this.config, this.islandAutomator);
     this.mobCombat = new MobCombat(this.bot);
     this.floorPlacer = new FloorPlacer(this.bot, this.config);
