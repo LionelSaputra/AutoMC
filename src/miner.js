@@ -178,29 +178,64 @@ class Miner {
 
     const sanitize = (item) => {
       if (!item || item._sanitized) return;
-      
-      let cleanEnchants = [];
-      try {
-        if (item.enchants) {
-          const raw = Array.isArray(item.enchants) ? item.enchants : Object.values(item.enchants);
-          cleanEnchants = raw
-            .filter(e => e !== null && e !== undefined)
-            .map(e => ({ name: e.name || e.id || 'unnamed', lvl: e.lvl || e.value || 1 }));
-        }
-      } catch (err) {
-        cleanEnchants = [];
-      }
 
       Object.defineProperty(item, 'enchants', {
-        get() { return cleanEnchants; },
-        set(v) { cleanEnchants = Array.isArray(v) ? v : []; },
+        get() {
+          let raw = [];
+          try {
+            const protoGetter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(item), 'enchants')?.get;
+            if (protoGetter) {
+              raw = protoGetter.call(item);
+            }
+          } catch (e) {}
+
+          if (!raw || raw.length === 0) {
+            try {
+              if (item.components) {
+                const enchComp = item.components.find(c => c.type === 'enchantments');
+                if (enchComp && enchComp.data) {
+                  if (Array.isArray(enchComp.data)) {
+                    raw = enchComp.data;
+                  } else if (enchComp.data.levels) {
+                    raw = Object.entries(enchComp.data.levels).map(([id, lvl]) => ({
+                      name: id.replace('minecraft:', ''),
+                      lvl
+                    }));
+                  }
+                }
+              }
+            } catch (e) {}
+          }
+
+          if (!raw || raw.length === 0) {
+            try {
+              if (item.nbt) {
+                const enchants = item.nbt.value?.Enchantments?.value?.value || [];
+                raw = enchants.map(e => ({ name: String(e.id?.value || '').replace('minecraft:', ''), lvl: e.lvl?.value || 1 }));
+              }
+            } catch (e) {}
+          }
+
+          if (!raw) return [];
+          const arr = Array.isArray(raw) ? raw : Object.values(raw);
+          return arr
+            .filter(e => e !== null && e !== undefined)
+            .map(e => ({ name: (e.name || e.id || 'unnamed').replace('minecraft:', ''), lvl: e.lvl || e.value || 1 }));
+        },
+        set(v) {
+          // Allow override if needed
+        },
         configurable: true,
         enumerable: true
       });
 
       Object.defineProperty(item, 'enchantments', {
-        get() { return cleanEnchants; },
-        set(v) { cleanEnchants = Array.isArray(v) ? v : []; },
+        get() {
+          return item.enchants;
+        },
+        set(v) {
+          // Allow override if needed
+        },
         configurable: true,
         enumerable: true
       });
@@ -275,35 +310,38 @@ class Miner {
       return;
     }
 
-    // Auto-correct common single-digit typos (e.g. 48xxx instead of 43xxx, difference of 5000)
-    const checkAndCorrectTypo = (val, axis = 'x') => {
+    // Throttled check for potential coordinate typos (5000 block offset) to warn the user
+    const checkCoordsDiscrepancy = (val, axis = 'x') => {
       const bp = this.bot.entity.position;
-      if (!bp) return val;
+      if (!bp) return;
       
       const currentVal = axis === 'x' ? bp.x : bp.z;
-      const diff = val - currentVal;
+      const diff = Math.abs(val - currentVal);
       
-      // If the difference is roughly +/- 5000, it's a common typo or grid alignment offset
+      // If the difference is roughly 5000 blocks, log a throttled warning
       if (diff > 4500 && diff < 5500) {
-        console.log(`[Miner Auto-Correct] Corrected ${axis.toUpperCase()} coordinate typo (+5000 offset): adjusted ${val} to ${val - 5000}`);
-        return val - 5000;
+        const lastWarnKey = `warn_coord_${axis}`;
+        if (!this[lastWarnKey] || Date.now() - this[lastWarnKey] > 60000) {
+          this[lastWarnKey] = Date.now();
+          console.warn(`[Miner Warning] Configured ${axis.toUpperCase()} coordinate (${val}) is ~5000 blocks away from bot's current position (${currentVal.toFixed(1)}). Please verify if your config has a coordinate typo or if the bot is on the wrong subserver/island!`);
+        }
       }
-      if (diff > -5500 && diff < -4500) {
-        console.log(`[Miner Auto-Correct] Corrected ${axis.toUpperCase()} coordinate typo (-5000 offset): adjusted ${val} to ${val + 5000}`);
-        return val + 5000;
-      }
-      return val;
     };
 
     // If a manual standing position is defined in the config, walk to it before searching target blocks
     const standCoords = this.config.strategy.minerStandCoords;
     if (standCoords && this.config.strategy.disablePositionLock !== true) {
-      const correctedX = checkAndCorrectTypo(standCoords.x, 'x');
-      const correctedZ = checkAndCorrectTypo(standCoords.z, 'z');
-      const standPos = vec3(correctedX, standCoords.y, correctedZ);
+      checkCoordsDiscrepancy(standCoords.x, 'x');
+      checkCoordsDiscrepancy(standCoords.z, 'z');
+      const standPos = vec3(standCoords.x, standCoords.y, standCoords.z);
       const botPos = this.bot.entity.position;
       if (botPos.distanceTo(standPos) > 100) {
         // Too far to walk manually, wait until teleported/transferred there
+        const lastFarLog = this._lastFarLog || 0;
+        if (Date.now() - lastFarLog > 30000) {
+          this._lastFarLog = Date.now();
+          console.log(`[Miner Positioning] Stand position at (${standCoords.x}, ${standCoords.y}, ${standCoords.z}) is too far (${botPos.distanceTo(standPos).toFixed(1)} blocks). Waiting to be teleported...`);
+        }
         await this.sleep(1000);
         return;
       }
@@ -320,12 +358,10 @@ class Miner {
       const configCoords = this.config.strategy.cobbleGenCoords;
       if (configCoords) {
         let coordsList = Array.isArray(configCoords) ? configCoords : [configCoords];
-        // Apply coordinate typo correction
-        coordsList = coordsList.map(c => ({
-          x: checkAndCorrectTypo(c.x, 'x'),
-          y: c.y,
-          z: checkAndCorrectTypo(c.z, 'z')
-        }));
+        coordsList.forEach(c => {
+          checkCoordsDiscrepancy(c.x, 'x');
+          checkCoordsDiscrepancy(c.z, 'z');
+        });
         targetPositions = coordsList.map(c => vec3(c.x, c.y, c.z));
       } else {
         if (!this.cobbleGenPos) {
@@ -339,10 +375,9 @@ class Miner {
         }
       }
     } else {
-      // Apply coordinate typo correction to OneBlock position
-      const correctedOBX = checkAndCorrectTypo(this.oneblockPos.x, 'x');
-      const correctedOBZ = checkAndCorrectTypo(this.oneblockPos.z, 'z');
-      targetPositions = [vec3(correctedOBX, this.oneblockPos.y, correctedOBZ)];
+      checkCoordsDiscrepancy(this.oneblockPos.x, 'x');
+      checkCoordsDiscrepancy(this.oneblockPos.z, 'z');
+      targetPositions = [vec3(this.oneblockPos.x, this.oneblockPos.y, this.oneblockPos.z)];
     }
 
     if (targetPositions.length === 0) {
