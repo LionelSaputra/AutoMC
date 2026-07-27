@@ -91,15 +91,45 @@ class Miner {
       let efficiencyBoost = 0;
       if (heldItem) {
         let level = 0;
+        
+        // 1. Try standard enchants list
         if (heldItem.enchants) {
-          const raw = Array.isArray(heldItem.enchants) ? heldItem.enchants : Object.values(heldItem.enchants);
-          const eff = raw.find(e => e && (e.name === 'efficiency' || e.id === 'efficiency' || e.name?.includes('efficiency') || e.id?.includes('efficiency')));
-          if (eff) level = eff.lvl || eff.level || 0;
+          try {
+            const raw = Array.isArray(heldItem.enchants) 
+              ? heldItem.enchants 
+              : (typeof heldItem.enchants === 'object' ? Object.values(heldItem.enchants) : []);
+            const eff = raw.find(e => {
+              if (!e) return false;
+              const name = String(e.name || e.id || '').toLowerCase();
+              return name.includes('efficiency');
+            });
+            if (eff) level = eff.lvl || eff.level || 0;
+          } catch (e) {}
         }
+        
+        // 2. Try enchantments fallback
+        if (level === 0 && heldItem.enchantments) {
+          try {
+            const raw = Array.isArray(heldItem.enchantments) 
+              ? heldItem.enchantments 
+              : (typeof heldItem.enchantments === 'object' ? Object.values(heldItem.enchantments) : []);
+            const eff = raw.find(e => {
+              if (!e) return false;
+              const name = String(e.name || e.id || '').toLowerCase();
+              return name.includes('efficiency');
+            });
+            if (eff) level = eff.lvl || eff.level || 0;
+          } catch (e) {}
+        }
+
+        // 3. Try NBT tag fallback
         if (level === 0 && heldItem.nbt) {
           try {
             const enchants = heldItem.nbt.value?.Enchantments?.value?.value || [];
-            const eff = enchants.find(e => e.id?.value === 'minecraft:efficiency' || e.id?.value === 'efficiency');
+            const eff = enchants.find(e => {
+              const idVal = String(e.id?.value || '').toLowerCase();
+              return idVal.includes('efficiency');
+            });
             if (eff) level = eff.lvl?.value || 0;
           } catch (err) {}
         }
