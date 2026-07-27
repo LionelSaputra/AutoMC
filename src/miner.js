@@ -906,7 +906,7 @@ class Miner {
         if (typeof bestTool.slot === 'number' && bestTool.slot >= 36 && bestTool.slot <= 44) {
           const quickbarSlot = bestTool.slot - 36;
           await this.forceEquipQuickbarSlot(quickbarSlot);
-        } else if (!heldItem || heldItem.type !== bestTool.type) {
+        } else if (!heldItem || heldItem.slot !== bestTool.slot) {
           await this.bot.equip(bestTool, 'hand');
           await this.sleep(150);
         }
@@ -918,24 +918,40 @@ class Miner {
 
   /**
    * Selects best tool from inventory for target block.
-   * Prefers iron/diamond tier; falls back to stone; defaults to pickaxe for unknown blocks.
-   * When block is null, returns the best available pickaxe (general purpose).
+   * Prioritizes tool type, material tier (netherite > diamond > iron > stone > wood),
+   * and Efficiency enchantment levels.
    */
   getBestToolForBlock(block) {
     const items = this.bot.inventory.items();
 
+    const getToolScore = (item) => {
+      if (!item) return -1;
+      let tierScore = 0;
+      const name = item.name || '';
+      if (name.includes('netherite'))     tierScore = 6000;
+      else if (name.includes('diamond'))   tierScore = 5000;
+      else if (name.includes('iron'))      tierScore = 4000;
+      else if (name.includes('stone'))     tierScore = 3000;
+      else if (name.includes('golden'))    tierScore = 2000;
+      else if (name.includes('wooden'))    tierScore = 1000;
+
+      let effLvl = 0;
+      if (item.enchants && Array.isArray(item.enchants)) {
+        const eff = item.enchants.find(e => e.name === 'efficiency' || e.name === 'efficiency_enchantment');
+        if (eff) effLvl = eff.lvl || 0;
+      }
+      return tierScore + effLvl;
+    };
+
+    const sortTools = (a, b) => getToolScore(b) - getToolScore(a);
+
     // If no block specified, just return best available pickaxe
     if (!block) {
-      const tierOrder = ['diamond', 'netherite', 'iron', 'stone', 'wooden', 'golden'];
-      for (const tier of tierOrder) {
-        const pick = items.find(item => item && item.name && item.name.startsWith(tier + '_pickaxe'));
-        if (pick) return pick;
-      }
-      // Fallback: any pickaxe (never shovel — shovel is wrong for stone/ores)
-      const anyPick = items.find(item => item && item.name && item.name.includes('pickaxe'));
-      if (anyPick) return anyPick;
-      // Last resort: any axe (better than shovel for hard blocks)
-      return items.find(item => item && item.name && item.name.includes('_axe') && !item.name.includes('hoe')) || null;
+      const picks = items.filter(item => item && item.name && item.name.includes('pickaxe')).sort(sortTools);
+      if (picks.length > 0) return picks[0];
+      const axes = items.filter(item => item && item.name && item.name.includes('_axe') && !item.name.includes('hoe')).sort(sortTools);
+      if (axes.length > 0) return axes[0];
+      return null;
     }
 
     const name = (block.name || '').toLowerCase();
@@ -961,37 +977,36 @@ class Miner {
     ) {
       preferredToolType = 'shovel';
     }
-    // Everything else (stone, ore, prismarine, coral, concrete, terracotta,
-    // quartz, nether brick, end stone, amethyst, etc.) defaults to pickaxe.
 
-    // Tool tier priority order: diamond > netherite > iron > stone
-    const tierOrder = ['diamond', 'netherite', 'iron', 'stone', 'wooden', 'golden'];
+    // Try to find best tool matching the preferred type
+    const matchingTools = items.filter(item =>
+      item && item.name &&
+      item.name.includes('_' + preferredToolType)
+    ).sort(sortTools);
 
-    // Try to find best-tier tool matching the preferred type
-    for (const tier of tierOrder) {
-      const tool = items.find(item =>
-        item && item.name &&
-        item.name.startsWith(tier + '_' + preferredToolType)
-      );
-      if (tool) return tool;
+    if (matchingTools.length > 0) {
+      return matchingTools[0];
     }
 
     // Fallback: if no preferred-type tool found, try any pickaxe (safest for hard blocks)
-    for (const tier of tierOrder) {
-      const pick = items.find(item =>
-        item && item.name && item.name.startsWith(tier + '_pickaxe')
-      );
-      if (pick) return pick;
+    const picks = items.filter(item =>
+      item && item.name && item.name.includes('pickaxe')
+    ).sort(sortTools);
+
+    if (picks.length > 0) {
+      return picks[0];
     }
 
     // Last resort: any tool that isn't a hoe
-    return items.find(item =>
+    const fallbackTools = items.filter(item =>
       item && item.name && (
         item.name.includes('pickaxe') ||
         item.name.includes('axe') ||
         item.name.includes('shovel')
       ) && !item.name.includes('hoe')
-    ) || null;
+    ).sort(sortTools);
+
+    return fallbackTools.length > 0 ? fallbackTools[0] : null;
   }
 
   findSafeStandingPosition(targetPos = null) {
