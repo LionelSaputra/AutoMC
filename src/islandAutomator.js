@@ -91,6 +91,11 @@ class IslandAutomator {
     const pos = this.bot.entity.position;
     if (!pos) return configuredPos;
 
+    // If bot is in lobby / hub / spawn (typically Y < 80), do not overwrite config coordinates
+    if (pos.y < 80) {
+      return configuredPos || null;
+    }
+
     const gridX = Math.round(pos.x / 1000) * 1000;
     const gridZ = Math.round(pos.z / 1000) * 1000;
 

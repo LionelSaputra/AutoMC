@@ -128,6 +128,28 @@ if (!config) {
   }
 }
 
+// Auto-migrate global template bot to bots array if not present, so all bots are manageable
+if (config.server && config.server.username && config.server.username !== 'YourMinecraftUsername') {
+  if (!config.bots) config.bots = [];
+  const exists = config.bots.some(b => b.username === config.server.username);
+  if (!exists) {
+    originalLog(`[System] Auto-migrating global bot ${config.server.username} to custom bots list.`);
+    config.bots.unshift({
+      username: config.server.username,
+      password: config.authSystem.password,
+      proxy: config.proxy || { enabled: false, url: '' },
+      enabled: true,
+      isMain: true
+    });
+    try {
+      fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+      originalLog('[System] Successfully wrote migrated config.json to disk.');
+    } catch (e) {
+      originalLog('[System] Warning: Failed to save migrated config.json to disk:', e.message);
+    }
+  }
+}
+
 // Allow environment variables to override global defaults
 if (process.env.BOT_HOST)        config.server.host       = process.env.BOT_HOST;
 if (process.env.BOT_PORT)        config.server.port       = parseInt(process.env.BOT_PORT, 10);
@@ -1260,6 +1282,27 @@ const dashboardController = {
       delete config[key];
     }
     Object.assign(config, newConfig);
+
+    // Auto-migrate global template bot to bots array if not present
+    if (config.server && config.server.username && config.server.username !== 'YourMinecraftUsername') {
+      if (!config.bots) config.bots = [];
+      const exists = config.bots.some(b => b.username === config.server.username);
+      if (!exists) {
+        config.bots.unshift({
+          username: config.server.username,
+          password: config.authSystem.password,
+          proxy: config.proxy || { enabled: false, url: '' },
+          enabled: true,
+          isMain: true
+        });
+        try {
+          fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+        } catch (e) {
+          console.error('[System Error] Failed to save migrated config.json:', e.message);
+        }
+      }
+    }
+
     console.log('[System] Config in memory dynamically updated. Syncing bots...');
     syncBotsFromConfig();
   }

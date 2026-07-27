@@ -358,6 +358,7 @@ const App = {
     this.filterLogs();
     this.renderFeaturesGrid();
     this.loadFloorSettingsIntoForm();
+    this.renderConfigForm();
   },
 
   loadFloorSettingsIntoForm() {
@@ -1101,43 +1102,67 @@ const App = {
 
   renderConfigForm() {
     if (!this.config) return;
+
+    const botList = this.config.bots || [];
+    const botIdx = botList.findIndex(b => b.username === this.selectedBotUsername);
+    const isCustom = botIdx !== -1;
+    const targetObj = isCustom ? this.config.bots[botIdx] : this.config;
+
+    // Load inputs
     document.getElementById('cfg-host').value = this.config.server.host;
     document.getElementById('cfg-port').value = this.config.server.port;
-    document.getElementById('cfg-username').value = this.config.server.username;
+    document.getElementById('cfg-username').value = isCustom ? (targetObj.username || '') : this.config.server.username;
     document.getElementById('cfg-owner').value = this.config.server.ownerUsername || '';
-    document.getElementById('cfg-password').value = this.config.authSystem.password || '';
+    
+    // Password
+    const passwordVal = isCustom ? (targetObj.password || '') : (this.config.authSystem.password || '');
+    document.getElementById('cfg-password').value = passwordVal;
     document.getElementById('cfg-login-cmd').value = this.config.authSystem.loginCommand || '';
-    
-    // Global proxy options
-    document.getElementById('cfg-proxy-enabled').value = this.config.proxy ? String(this.config.proxy.enabled) : 'false';
-    document.getElementById('cfg-proxy-url').value = this.config.proxy ? (this.config.proxy.url || '') : '';
 
-    document.getElementById('cfg-inv-threshold').value = this.config.strategy.inventoryFullnessThresholdPercent;
-    document.getElementById('cfg-min-delay').value = this.config.strategy.minMiningDelayMs || 120;
-    document.getElementById('cfg-max-delay').value = this.config.strategy.maxMiningDelayMs || 320;
-    document.getElementById('cfg-ob-x').value = this.config.oneblock.x;
-    document.getElementById('cfg-ob-y').value = this.config.oneblock.y;
-    document.getElementById('cfg-ob-z').value = this.config.oneblock.z;
-    document.getElementById('cfg-chest-x').value = this.config.chest.x;
-    document.getElementById('cfg-chest-y').value = this.config.chest.y;
-    document.getElementById('cfg-chest-z').value = this.config.chest.z;
-    
-    const cobgen = this.config.strategy.cobbleGenCoords;
+    // Proxy options
+    const proxyObj = isCustom ? (targetObj.proxy || {}) : (this.config.proxy || {});
+    document.getElementById('cfg-proxy-enabled').value = proxyObj.enabled !== undefined ? String(proxyObj.enabled) : 'false';
+    document.getElementById('cfg-proxy-url').value = proxyObj.url || '';
+
+    // Strategy
+    const strategyObj = isCustom ? (targetObj.strategy || {}) : (this.config.strategy || {});
+    document.getElementById('cfg-inv-threshold').value = strategyObj.inventoryFullnessThresholdPercent !== undefined ? strategyObj.inventoryFullnessThresholdPercent : (this.config.strategy.inventoryFullnessThresholdPercent || 80);
+    document.getElementById('cfg-min-delay').value = strategyObj.minMiningDelayMs !== undefined ? strategyObj.minMiningDelayMs : (this.config.strategy.minMiningDelayMs || 120);
+    document.getElementById('cfg-max-delay').value = strategyObj.maxMiningDelayMs !== undefined ? strategyObj.maxMiningDelayMs : (this.config.strategy.maxMiningDelayMs || 320);
+
+    // Coordinates
+    const obObj = isCustom ? (targetObj.oneblock || {}) : (this.config.oneblock || {});
+    document.getElementById('cfg-ob-x').value = obObj.x !== undefined ? obObj.x : '';
+    document.getElementById('cfg-ob-y').value = obObj.y !== undefined ? obObj.y : '';
+    document.getElementById('cfg-ob-z').value = obObj.z !== undefined ? obObj.z : '';
+
+    const chestObj = isCustom ? (targetObj.chest || {}) : (this.config.chest || {});
+    document.getElementById('cfg-chest-x').value = chestObj.x !== undefined ? chestObj.x : '';
+    document.getElementById('cfg-chest-y').value = chestObj.y !== undefined ? chestObj.y : '';
+    document.getElementById('cfg-chest-z').value = chestObj.z !== undefined ? chestObj.z : '';
+
+    const cobgen = strategyObj.cobbleGenCoords;
     if (cobgen) {
       if (Array.isArray(cobgen)) {
         document.getElementById('cfg-cobgen-list').value = cobgen.map(c => `${c.x},${c.y},${c.z}`).join('; ');
-      } else {
+      } else if (cobgen.x !== undefined) {
         document.getElementById('cfg-cobgen-list').value = `${cobgen.x},${cobgen.y},${cobgen.z}`;
+      } else {
+        document.getElementById('cfg-cobgen-list').value = '';
       }
     } else {
       document.getElementById('cfg-cobgen-list').value = '';
     }
-    document.getElementById('cfg-stand-x').value = this.config.strategy.minerStandCoords ? this.config.strategy.minerStandCoords.x : '';
-    document.getElementById('cfg-stand-y').value = this.config.strategy.minerStandCoords ? this.config.strategy.minerStandCoords.y : '';
-    document.getElementById('cfg-stand-z').value = this.config.strategy.minerStandCoords ? this.config.strategy.minerStandCoords.z : '';
 
-    document.getElementById('cfg-join-cmd').value = this.config.subserver.joinCommand || '';
-    document.getElementById('cfg-join-delay').value = this.config.subserver.delayAfterLoginMs || 3000;
+    const standCoords = strategyObj.minerStandCoords;
+    document.getElementById('cfg-stand-x').value = standCoords ? (standCoords.x !== undefined ? standCoords.x : '') : '';
+    document.getElementById('cfg-stand-y').value = standCoords ? (standCoords.y !== undefined ? standCoords.y : '') : '';
+    document.getElementById('cfg-stand-z').value = standCoords ? (standCoords.z !== undefined ? standCoords.z : '') : '';
+
+    // Subserver
+    const subserverObj = isCustom ? (targetObj.subserver || {}) : (this.config.subserver || {});
+    document.getElementById('cfg-join-cmd').value = subserverObj.joinCommand || (this.config.subserver.joinCommand || '');
+    document.getElementById('cfg-join-delay').value = subserverObj.delayAfterLoginMs !== undefined ? subserverObj.delayAfterLoginMs : (this.config.subserver.delayAfterLoginMs || 3000);
 
     // Update copyable JSON block
     const textarea = document.getElementById('cfg-json-output');
@@ -1148,65 +1173,132 @@ const App = {
 
   async saveConfig() {
     if (!this.config) return;
-    this.config.server.host = document.getElementById('cfg-host').value;
-    this.config.server.port = parseInt(document.getElementById('cfg-port').value, 10);
-    this.config.server.username = document.getElementById('cfg-username').value;
-    this.config.server.ownerUsername = document.getElementById('cfg-owner').value;
-    this.config.authSystem.password = document.getElementById('cfg-password').value;
-    this.config.authSystem.loginCommand = document.getElementById('cfg-login-cmd').value;
-    
-    // Save global proxy
-    if (!this.config.proxy) this.config.proxy = {};
-    this.config.proxy.enabled = document.getElementById('cfg-proxy-enabled').value === 'true';
-    this.config.proxy.url = document.getElementById('cfg-proxy-url').value.trim();
 
-    this.config.strategy.inventoryFullnessThresholdPercent = parseInt(document.getElementById('cfg-inv-threshold').value, 10);
-    this.config.strategy.minMiningDelayMs = parseInt(document.getElementById('cfg-min-delay').value, 10);
-    this.config.strategy.maxMiningDelayMs = parseInt(document.getElementById('cfg-max-delay').value, 10);
-    this.config.oneblock.x = parseFloat(document.getElementById('cfg-ob-x').value);
-    this.config.oneblock.y = parseFloat(document.getElementById('cfg-ob-y').value);
-    this.config.oneblock.z = parseFloat(document.getElementById('cfg-ob-z').value);
-    this.config.chest.x = parseFloat(document.getElementById('cfg-chest-x').value);
-    this.config.chest.y = parseFloat(document.getElementById('cfg-chest-y').value);
-    this.config.chest.z = parseFloat(document.getElementById('cfg-chest-z').value);
+    const botList = this.config.bots || [];
+    const botIdx = botList.findIndex(b => b.username === this.selectedBotUsername);
+    const isCustom = botIdx !== -1;
+    const targetObj = isCustom ? this.config.bots[botIdx] : this.config;
 
-    const cobgenRaw = document.getElementById('cfg-cobgen-list').value.trim();
-    if (cobgenRaw) {
-      const parts = cobgenRaw.split(';').map(p => p.trim()).filter(p => p.length > 0);
-      const coords = parts.map(part => {
-        const xy = part.split(',').map(n => parseFloat(n.trim()));
-        if (xy.length === 3 && xy.every(n => !isNaN(n))) {
-          return { x: xy[0], y: xy[1], z: xy[2] };
+    if (isCustom) {
+      targetObj.username = document.getElementById('cfg-username').value.trim();
+      const pass = document.getElementById('cfg-password').value.trim();
+      if (pass) targetObj.password = pass;
+      
+      targetObj.proxy = {
+        enabled: document.getElementById('cfg-proxy-enabled').value === 'true',
+        url: document.getElementById('cfg-proxy-url').value.trim()
+      };
+
+      targetObj.strategy = targetObj.strategy || {};
+      targetObj.strategy.inventoryFullnessThresholdPercent = parseInt(document.getElementById('cfg-inv-threshold').value, 10);
+      targetObj.strategy.minMiningDelayMs = parseInt(document.getElementById('cfg-min-delay').value, 10);
+      targetObj.strategy.maxMiningDelayMs = parseInt(document.getElementById('cfg-max-delay').value, 10);
+
+      const obX = document.getElementById('cfg-ob-x').value;
+      const obY = document.getElementById('cfg-ob-y').value;
+      const obZ = document.getElementById('cfg-ob-z').value;
+      if (obX !== '' && obY !== '' && obZ !== '') {
+        targetObj.oneblock = { x: parseFloat(obX), y: parseFloat(obY), z: parseFloat(obZ) };
+      }
+
+      const chestX = document.getElementById('cfg-chest-x').value;
+      const chestY = document.getElementById('cfg-chest-y').value;
+      const chestZ = document.getElementById('cfg-chest-z').value;
+      if (chestX !== '' && chestY !== '' && chestZ !== '') {
+        targetObj.chest = { x: parseFloat(chestX), y: parseFloat(chestY), z: parseFloat(chestZ) };
+      }
+
+      const cobgenRaw = document.getElementById('cfg-cobgen-list').value.trim();
+      if (cobgenRaw) {
+        const parts = cobgenRaw.split(';').map(p => p.trim()).filter(p => p.length > 0);
+        const coords = parts.map(part => {
+          const xy = part.split(',').map(n => parseFloat(n.trim()));
+          if (xy.length === 3 && xy.every(n => !isNaN(n))) {
+            return { x: xy[0], y: xy[1], z: xy[2] };
+          }
+          return null;
+        }).filter(c => c !== null);
+        targetObj.strategy.cobbleGenCoords = coords;
+      } else {
+        targetObj.strategy.cobbleGenCoords = null;
+      }
+
+      const standX = document.getElementById('cfg-stand-x').value;
+      const standY = document.getElementById('cfg-stand-y').value;
+      const standZ = document.getElementById('cfg-stand-z').value;
+      if (standX !== '' && standY !== '' && standZ !== '') {
+        targetObj.strategy.minerStandCoords = { x: parseFloat(standX), y: parseFloat(standY), z: parseFloat(standZ) };
+      } else {
+        targetObj.strategy.minerStandCoords = null;
+      }
+
+      targetObj.subserver = targetObj.subserver || {};
+      targetObj.subserver.joinCommand = document.getElementById('cfg-join-cmd').value.trim();
+      targetObj.subserver.delayAfterLoginMs = parseInt(document.getElementById('cfg-join-delay').value, 10);
+
+    } else {
+      // Edit global template config
+      this.config.server.host = document.getElementById('cfg-host').value;
+      this.config.server.port = parseInt(document.getElementById('cfg-port').value, 10);
+      this.config.server.username = document.getElementById('cfg-username').value;
+      this.config.server.ownerUsername = document.getElementById('cfg-owner').value;
+      this.config.authSystem.password = document.getElementById('cfg-password').value;
+      this.config.authSystem.loginCommand = document.getElementById('cfg-login-cmd').value;
+      
+      if (!this.config.proxy) this.config.proxy = {};
+      this.config.proxy.enabled = document.getElementById('cfg-proxy-enabled').value === 'true';
+      this.config.proxy.url = document.getElementById('cfg-proxy-url').value.trim();
+
+      this.config.strategy.inventoryFullnessThresholdPercent = parseInt(document.getElementById('cfg-inv-threshold').value, 10);
+      this.config.strategy.minMiningDelayMs = parseInt(document.getElementById('cfg-min-delay').value, 10);
+      this.config.strategy.maxMiningDelayMs = parseInt(document.getElementById('cfg-max-delay').value, 10);
+      
+      this.config.oneblock.x = parseFloat(document.getElementById('cfg-ob-x').value);
+      this.config.oneblock.y = parseFloat(document.getElementById('cfg-ob-y').value);
+      this.config.oneblock.z = parseFloat(document.getElementById('cfg-ob-z').value);
+      
+      this.config.chest.x = parseFloat(document.getElementById('cfg-chest-x').value);
+      this.config.chest.y = parseFloat(document.getElementById('cfg-chest-y').value);
+      this.config.chest.z = parseFloat(document.getElementById('cfg-chest-z').value);
+
+      const cobgenRaw = document.getElementById('cfg-cobgen-list').value.trim();
+      if (cobgenRaw) {
+        const parts = cobgenRaw.split(';').map(p => p.trim()).filter(p => p.length > 0);
+        const coords = parts.map(part => {
+          const xy = part.split(',').map(n => parseFloat(n.trim()));
+          if (xy.length === 3 && xy.every(n => !isNaN(n))) {
+            return { x: xy[0], y: xy[1], z: xy[2] };
+          }
+          return null;
+        }).filter(c => c !== null);
+
+        if (coords.length > 1) {
+          this.config.strategy.cobbleGenCoords = coords;
+        } else if (coords.length === 1) {
+          this.config.strategy.cobbleGenCoords = coords[0];
+        } else {
+          this.config.strategy.cobbleGenCoords = null;
         }
-        return null;
-      }).filter(c => c !== null);
-
-      if (coords.length > 1) {
-        this.config.strategy.cobbleGenCoords = coords;
-      } else if (coords.length === 1) {
-        this.config.strategy.cobbleGenCoords = coords[0];
       } else {
         this.config.strategy.cobbleGenCoords = null;
       }
-    } else {
-      this.config.strategy.cobbleGenCoords = null;
-    }
 
-    const standX = document.getElementById('cfg-stand-x').value;
-    const standY = document.getElementById('cfg-stand-y').value;
-    const standZ = document.getElementById('cfg-stand-z').value;
-    if (standX !== '' && standY !== '' && standZ !== '') {
-      this.config.strategy.minerStandCoords = {
-        x: parseFloat(standX),
-        y: parseFloat(standY),
-        z: parseFloat(standZ)
-      };
-    } else {
-      this.config.strategy.minerStandCoords = null;
-    }
+      const standX = document.getElementById('cfg-stand-x').value;
+      const standY = document.getElementById('cfg-stand-y').value;
+      const standZ = document.getElementById('cfg-stand-z').value;
+      if (standX !== '' && standY !== '' && standZ !== '') {
+        this.config.strategy.minerStandCoords = {
+          x: parseFloat(standX),
+          y: parseFloat(standY),
+          z: parseFloat(standZ)
+        };
+      } else {
+        this.config.strategy.minerStandCoords = null;
+      }
 
-    this.config.subserver.joinCommand = document.getElementById('cfg-join-cmd').value;
-    this.config.subserver.delayAfterLoginMs = parseInt(document.getElementById('cfg-join-delay').value, 10);
+      this.config.subserver.joinCommand = document.getElementById('cfg-join-cmd').value;
+      this.config.subserver.delayAfterLoginMs = parseInt(document.getElementById('cfg-join-delay').value, 10);
+    }
 
     await this.postConfig();
   },
