@@ -301,23 +301,17 @@ class Miner {
       console.log(`[Miner Debug] Bot Pos: ${flooredPos} (Float: ${bp.x.toFixed(2)}, ${bp.y.toFixed(2)}, ${bp.z.toFixed(2)}) | Target: ${targetPositions.map(p => `(${p.x},${p.y},${p.z})`).join('; ')} | First Block: ${firstBlock ? firstBlock.name : 'null'}`);
       
       try {
-        console.log(`[Miner Block Scan (Y=100)]`);
-        for (let z = -78005; z <= -77995; z++) {
-          let line = `  Z=${z}: `;
-          for (let x = 159000; x <= 159008; x++) {
-            const b = this.bot.blockAt(vec3(x, 100, z));
-            line += `X${x}:${b ? b.name.replace('_block', '').replace('_ore', '') : 'null'} `;
+        if (targetPositions.length > 0) {
+          const mainTarget = targetPositions[0];
+          console.log(`[Miner Block Scan (Y=${mainTarget.y})]`);
+          for (let z = mainTarget.z - 4; z <= mainTarget.z + 4; z++) {
+            let line = `  Z=${z}: `;
+            for (let x = mainTarget.x - 4; x <= mainTarget.x + 4; x++) {
+              const b = this.bot.blockAt(vec3(x, mainTarget.y, z));
+              line += `X${x}:${b ? b.name.replace('_block', '').replace('_ore', '') : 'null'} `;
+            }
+            console.log(line);
           }
-          console.log(line);
-        }
-        console.log(`[Miner Block Scan (Y=99)]`);
-        for (let z = -78005; z <= -77995; z++) {
-          let line = `  Z=${z}: `;
-          for (let x = 159000; x <= 159008; x++) {
-            const b = this.bot.blockAt(vec3(x, 99, z));
-            line += `X${x}:${b ? b.name.replace('_block', '').replace('_ore', '') : 'null'} `;
-          }
-          console.log(line);
         }
       } catch (e) {
         console.log(`[Miner Block Scan Error] ${e.message}`);
