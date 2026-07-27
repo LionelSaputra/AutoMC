@@ -37,7 +37,7 @@
   },
   "oneblock": {
     "x": 43203,
-    "y": 46,
+    "y": 47,
     "z": 8954
   },
   "chest": {
@@ -80,7 +80,7 @@
     "autoCollect": false,
     "autoEat": true,
     "autoCombat": true,
-    "autoSell": false,
+    "autoSell": true,
     "autoCraft": false,
     "autoPlace": false,
     "autoSmelt": false,
@@ -88,27 +88,27 @@
     "cobbleGenCoords": [
       {
         "x": 43203,
-        "y": 46,
+        "y": 47,
         "z": 8954
       },
       {
         "x": 43204,
-        "y": 46,
+        "y": 47,
         "z": 8954
       },
       {
         "x": 43205,
-        "y": 46,
+        "y": 47,
         "z": 8954
       },
       {
         "x": 43206,
-        "y": 46,
+        "y": 47,
         "z": 8954
       },
       {
         "x": 43207,
-        "y": 46,
+        "y": 47,
         "z": 8954
       }
     ],
@@ -386,7 +386,7 @@
       },
       "oneblock": {
         "x": 43203,
-        "y": 46,
+        "y": 47,
         "z": 8954
       },
       "floorPlacer": {
