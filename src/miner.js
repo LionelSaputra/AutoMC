@@ -90,7 +90,15 @@ class Miner {
       // Efficiency enchantment speed boost (compatible with older NBT and newer 1.21 item components)
       let efficiencyBoost = 0;
       if (heldItem) {
-        console.log(`[Enchant Debug] heldItem: name=${heldItem.name}, enchants=${JSON.stringify(heldItem.enchants)}, enchantments=${JSON.stringify(heldItem.enchantments)}, components=${JSON.stringify(heldItem.components)}, componentMap=${heldItem.componentMap ? 'exists' : 'no'}, nbt=${JSON.stringify(heldItem.nbt)}`);
+        try {
+          console.log(`[Enchant Debug] name=${heldItem.name}`);
+          if (heldItem.enchants) console.log(`[Enchant Debug] enchants:`, heldItem.enchants);
+          if (heldItem.enchantments) console.log(`[Enchant Debug] enchantments:`, heldItem.enchantments);
+          if (heldItem.components) console.log(`[Enchant Debug] components:`, heldItem.components);
+          if (heldItem.nbt) console.log(`[Enchant Debug] nbt keys:`, Object.keys(heldItem.nbt.value || {}));
+        } catch (e) {
+          console.log(`[Enchant Debug Error] ${e.message}`);
+        }
         let level = 0;
         
         // 1. Try standard enchants list
