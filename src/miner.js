@@ -100,6 +100,28 @@ class Miner {
           console.log(`[Enchant Debug Error] ${e.message}`);
         }
         let level = 0;
+
+        // 0. Try 1.21 components enchantment parsing directly
+        if (heldItem.components) {
+          try {
+            const enchComp = heldItem.components.find(c => c && c.type === 'enchantments');
+            if (enchComp && enchComp.data && Array.isArray(enchComp.data.enchantments)) {
+              const eff = enchComp.data.enchantments.find(e => {
+                if (!e) return false;
+                let name = '';
+                if (this.bot.registry && this.bot.registry.enchantments) {
+                  const regInfo = this.bot.registry.enchantments[e.id];
+                  if (regInfo && regInfo.name) {
+                    name = regInfo.name.toLowerCase();
+                  }
+                }
+                const idStr = String(e.id || '').toLowerCase();
+                return name.includes('efficiency') || idStr.includes('efficiency') || e.id === 8;
+              });
+              if (eff) level = eff.level || eff.lvl || 0;
+            }
+          } catch (e) {}
+        }
         
         // 1. Try standard enchants list
         if (heldItem.enchants) {
@@ -201,7 +223,7 @@ class Miner {
           if (!raw || raw.length === 0) {
             try {
               if (item.components) {
-                const enchComp = item.components.find(c => c.type === 'enchantments');
+                const enchComp = item.components.find(c => c && c.type === 'enchantments');
                 if (enchComp && enchComp.data) {
                   if (Array.isArray(enchComp.data)) {
                     raw = enchComp.data;
@@ -210,6 +232,31 @@ class Miner {
                       name: id.replace('minecraft:', ''),
                       lvl
                     }));
+                  } else if (Array.isArray(enchComp.data.enchantments)) {
+                    raw = enchComp.data.enchantments.map(e => {
+                      if (!e) return null;
+                      let name = '';
+                      if (this.bot.registry && this.bot.registry.enchantments) {
+                        const regInfo = this.bot.registry.enchantments[e.id];
+                        if (regInfo && regInfo.name) {
+                          name = regInfo.name.replace('minecraft:', '');
+                        }
+                      }
+                      if (!name) {
+                        const idMap = {
+                          8: 'efficiency',
+                          13: 'unbreaking',
+                          23: 'silk_touch',
+                          25: 'fortune',
+                          40: 'mending'
+                        };
+                        name = idMap[e.id] || `enchant_${e.id}`;
+                      }
+                      return {
+                        name,
+                        lvl: e.level || e.lvl || 1
+                      };
+                    }).filter(Boolean);
                   }
                 }
               }
