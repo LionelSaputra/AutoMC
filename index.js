@@ -48,26 +48,26 @@ function formatLogMessage(args) {
 }
 
 console.log = (...args) => {
-  originalLog(...args);
   const botInst = botStorage.getStore();
   const botName = botInst ? botInst.username : null;
   const prefix = botName ? `[${botName}] ` : '';
+  originalLog(prefix + formatLogMessage(args));
   webServer.appendLog(prefix + formatLogMessage(args), botName);
 };
 
 console.warn = (...args) => {
-  originalWarn(...args);
   const botInst = botStorage.getStore();
   const botName = botInst ? botInst.username : null;
   const prefix = botName ? `[${botName}] ` : '';
+  originalWarn(prefix + formatLogMessage(args));
   webServer.appendLog(prefix + formatLogMessage(args), botName);
 };
 
 console.error = (...args) => {
-  originalError(...args);
   const botInst = botStorage.getStore();
   const botName = botInst ? botInst.username : null;
   const prefix = botName ? `[${botName}] ` : '';
+  originalError(prefix + formatLogMessage(args));
   webServer.appendLog(prefix + formatLogMessage(args), botName);
 };
 
@@ -403,25 +403,47 @@ class BotInstance {
       connect: connectFn
     });
 
-    // Override EventEmitter methods on bot to preserve AsyncLocalStorage context
+    // Override EventEmitter methods on bot to preserve AsyncLocalStorage context and support removeListener
+    const wrappedListeners = new WeakMap();
+
     const originalOn = this.bot.on;
     this.bot.on = (event, listener) => {
-      return originalOn.call(this.bot, event, this.bind(listener));
+      const wrapped = this.bind(listener);
+      wrappedListeners.set(listener, wrapped);
+      return originalOn.call(this.bot, event, wrapped);
     };
     this.bot.addListener = this.bot.on;
 
     const originalOnce = this.bot.once;
     this.bot.once = (event, listener) => {
-      return originalOnce.call(this.bot, event, this.bind(listener));
+      const wrapped = this.bind(listener);
+      wrappedListeners.set(listener, wrapped);
+      return originalOnce.call(this.bot, event, wrapped);
     };
+
+    const originalRemoveListener = this.bot.removeListener;
+    this.bot.removeListener = (event, listener) => {
+      const wrapped = wrappedListeners.get(listener) || listener;
+      return originalRemoveListener.call(this.bot, event, wrapped);
+    };
+    this.bot.off = this.bot.removeListener;
 
     // Wrap inventory event emitter if available
     if (this.bot.inventory) {
       const originalInvOn = this.bot.inventory.on;
       this.bot.inventory.on = (event, listener) => {
-        return originalInvOn.call(this.bot.inventory, event, this.bind(listener));
+        const wrapped = this.bind(listener);
+        wrappedListeners.set(listener, wrapped);
+        return originalInvOn.call(this.bot.inventory, event, wrapped);
       };
       this.bot.inventory.addListener = this.bot.inventory.on;
+      
+      const originalInvRemove = this.bot.inventory.removeListener;
+      this.bot.inventory.removeListener = (event, listener) => {
+        const wrapped = wrappedListeners.get(listener) || listener;
+        return originalInvRemove.call(this.bot.inventory, event, wrapped);
+      };
+      this.bot.inventory.off = this.bot.inventory.removeListener;
     }
 
     // Enforce realistic vanilla brand channel message on login (Anti-Bot bypass)
