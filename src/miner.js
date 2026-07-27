@@ -324,9 +324,9 @@ class Miner {
       }
     }
 
-    // Safety check: if bot fell into void (Y < 85), execute teleport recovery immediately
-    if (this.bot.entity.position.y < 85) {
-      console.log('[Miner Recovery] Bot fell into void (Y < 85). Teleporting back with /is...');
+    // Safety check: if bot fell into void (Y < 10), execute teleport recovery immediately
+    if (this.bot.entity.position.y < 10) {
+      console.log('[Miner Recovery] Bot fell into void (Y < 10). Teleporting back with /is...');
       this.bot.chat('/is');
       await this.sleep(4000);
       return;
