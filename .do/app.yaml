@@ -1,0 +1,16 @@
+name: mc-bot-oneblock-profit
+region: sgp
+services:
+- name: mc-bot-oneblock-profit
+  github:
+    repo: LionelSaputra/AutoMC
+    branch: master
+    deploy_on_push: true
+  instance_size_slug: apps-s-1vcpu-512mb
+  instance_count: 1
+  http_port: 8080
+  run_command: node index.js
+  envs:
+  - key: BOT_CONFIG_JSON
+    scope: RUN_TIME
+    type: SECRET
