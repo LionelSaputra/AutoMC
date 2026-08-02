@@ -133,7 +133,7 @@ if (config.server && config.server.username && config.server.username !== 'YourM
   if (!config.bots) config.bots = [];
   const exists = config.bots.some(b => b.username === config.server.username);
   if (!exists) {
-    originalLog(`[System] Auto-migrating global bot ${config.server.username} to custom bots list.`);
+    originalLog(`[System] Auto-migrating global MCMiner ${config.server.username} to custom list.`);
     config.bots.unshift({
       username: config.server.username,
       password: config.authSystem.password,
@@ -305,11 +305,11 @@ class BotInstance {
       try { this.bot.quit(); } catch (_) {}
       this.bot = null;
     }
-    console.log(`[System] Bot ${this.username} stopped.`);
+    console.log(`[System] MCMiner ${this.username} stopped.`);
   }
 
   restart() {
-    console.log(`[System] Restarting bot ${this.username}...`);
+    console.log(`[System] Restarting MCMiner ${this.username}...`);
     this.stop();
     this.setTimeoutTracked(() => {
       this.start();
@@ -356,6 +356,12 @@ class BotInstance {
               client.emit('error', err);
               return;
             }
+            // Network optimization for SOCKS5 proxies:
+            // 1. Enable TCP Keep-Alive to prevent proxy from dropping connection.
+            info.socket.setKeepAlive(true, 10000);
+            // 2. Disable Nagle's algorithm to prevent chunk packet delivery delays.
+            info.socket.setNoDelay(true);
+
             client.setSocket(info.socket);
             client.emit('connect');
           });
@@ -558,13 +564,13 @@ class BotInstance {
       const shouldAutoGo = !this.config.island || this.config.island.autoCreate !== false;
 
       if (shouldAutoGo) {
-        console.log(`[Island] Bot is on subserver! Waiting 3s then sending island command: ${this.config.island ? this.config.island.createCommand : '/is'}...`);
+        console.log(`[Island] MCMiner is on subserver! Waiting 3s then sending island command: ${this.config.island ? this.config.island.createCommand : '/is'}...`);
         this.setTimeoutTracked(() => {
           this.bot.chat(this.config.island ? this.config.island.createCommand : '/is');
           this.setTimeoutTracked(runLoops, 4000);
         }, 3000);
       } else {
-        console.log(`[Island] Bot is on subserver! autoCreate is disabled, waiting for manual TP or invite...`);
+        console.log(`[Island] MCMiner is on subserver! autoCreate is disabled, waiting for manual TP or invite...`);
         this.setTimeoutTracked(runLoops, 1000);
       }
     };
@@ -668,19 +674,7 @@ class BotInstance {
       // Detect private messages to the bot
       if (lower.includes('-> me') || lower.includes('whispers to you') || lower.includes('membisikkan kepada anda')) {
         if (lower.includes(this.bot.username.toLowerCase())) return;
-        
-        const replies = ['ya?', 'oi', 'apa?', 'kenapa?', 'bentar', 'ada apa?'];
-        const randomReply = replies[Math.floor(Math.random() * replies.length)];
-        const delay = 1500 + Math.floor(Math.random() * 2000);
-        
-        console.log(`[Conversational Auto-Reply] PM detected. Scheduling reply "${randomReply}" in ${delay}ms...`);
-        this.setTimeoutTracked(() => {
-          try {
-            this.bot.chat(randomReply);
-          } catch (e) {
-            // Ignore chat exceptions
-          }
-        }, delay);
+        this.sendAutoReply('PM');
       }
     };
 
@@ -696,19 +690,7 @@ class BotInstance {
       const botName = this.bot.username.toLowerCase();
       if (lowerMsg.includes('bagas') || lowerMsg.includes('ganteng') || lowerMsg.includes(botName)) {
         if (message.startsWith('!')) return;
-
-        const replies = ['ya?', 'oi', 'apa?', 'kenapa?', 'bentar', 'ada apa?'];
-        const randomReply = replies[Math.floor(Math.random() * replies.length)];
-        const delay = 1500 + Math.floor(Math.random() * 2000);
-        
-        console.log(`[Conversational Auto-Reply] Chat mentioned bot. Scheduling reply "${randomReply}" in ${delay}ms...`);
-        this.setTimeoutTracked(() => {
-          try {
-            this.bot.chat(randomReply);
-          } catch (e) {
-            // Ignore chat exceptions
-          }
-        }, delay);
+        this.sendAutoReply('Chat mention');
       }
 
       // Remote Control Commands from Owner Player or Master
@@ -729,7 +711,7 @@ class BotInstance {
 
     // Event: Bot died - auto respawn and return to island
     this.bot.on('death', this.bind(() => {
-      console.warn(`[System] Bot died! Auto-respawning...`);
+      console.warn(`[System] MCMiner died! Auto-respawning...`);
       if (this.miner) this.miner.stop();
       if (this.mobCombat) this.mobCombat.stop();
 
@@ -806,6 +788,17 @@ class BotInstance {
     }));
   }
 
+  sendAutoReply(context) {
+    if (this.config.strategy.autoReply === false) return;
+    const replies = ['ya?', 'oi', 'apa?', 'kenapa?', 'bentar', 'ada apa?'];
+    const reply = replies[Math.floor(Math.random() * replies.length)];
+    const delay = 1500 + Math.floor(Math.random() * 2000);
+    console.log(`[Conversational Auto-Reply] ${context} detected. Scheduling reply "${reply}" in ${delay}ms...`);
+    this.setTimeoutTracked(() => {
+      try { this.bot.chat(reply); } catch (_) {}
+    }, delay);
+  }
+
   handleRemoteCommand(message) {
     const parts = message.trim().split(' ');
     const cmd = parts[0].toLowerCase();
@@ -864,7 +857,7 @@ class BotInstance {
 
   scheduleReconnect() {
     if (this.forceStopped) {
-      console.log(`[Auto-Reconnect] Skipped — bot was manually stopped.`);
+      console.log(`[Auto-Reconnect] Skipped — MCMiner was manually stopped.`);
       return;
     }
     if (this.isReconnecting) return;
@@ -873,7 +866,7 @@ class BotInstance {
     // Clean up existing bot socket connection
     if (this.bot) {
       try {
-        console.log(`[Auto-Reconnect] Closing old bot connection...`);
+        console.log(`[Auto-Reconnect] Closing old MCMiner connection...`);
         this.bot.quit();
       } catch (e) {}
       this.bot = null;
@@ -1007,12 +1000,43 @@ class BotInstance {
       }
     }
 
+    const nearbyBlocks = [];
+    const scanOb = this.config.oneblock;
+    if (this.bot && this.bot.blockAt && scanOb) {
+      const radius = 8;
+      const targetY = scanOb.y;
+      for (let dx = -radius; dx <= radius; dx++) {
+        for (let dz = -radius; dz <= radius; dz++) {
+          const x = scanOb.x + dx;
+          const z = scanOb.z + dz;
+          const block = this.bot.blockAt(new vec3(x, targetY, z));
+          if (block && block.name !== 'air' && block.name !== 'cave_air' && block.name !== 'void_air') {
+            nearbyBlocks.push({
+              x: x,
+              z: z,
+              name: block.name
+            });
+          }
+        }
+      }
+    }
+
     return {
       running: true,
+      nearbyBlocks: nearbyBlocks,
       username: this.username,
       phase: this.floorPlacer && this.floorPlacer.active ? 'floor_placing' : (this.miner && this.miner.isMining ? 'mining' : 'idle'),
       health: this.bot.health,
       food: this.bot.food,
+      position: this.bot.entity ? {
+        x: Math.round(this.bot.entity.position.x * 100) / 100,
+        y: Math.round(this.bot.entity.position.y * 100) / 100,
+        z: Math.round(this.bot.entity.position.z * 100) / 100
+      } : null,
+      oneblock: this.config.oneblock,
+      chest: this.config.chest,
+      standCoords: this.config.standCoords || (this.config.strategy && this.config.strategy.minerStandCoords),
+      cobbleGenCoords: this.config.strategy && this.config.strategy.cobbleGenCoords,
       progress: this.botProgress,
       floorPlacer: this.floorPlacer ? {
         enabled: this.config.floorPlacer.enabled,
@@ -1045,7 +1069,7 @@ class BotInstance {
   }
 
   async dropItem(slot) {
-    if (!this.bot) throw new Error('Bot is offline');
+    if (!this.bot) throw new Error('MCMiner is offline');
     const item = this.bot.inventory.slots[slot];
     if (!item) throw new Error('No item in slot ' + slot);
     
@@ -1062,7 +1086,7 @@ class BotInstance {
   }
 
   async detectCoordinates() {
-    if (!this.bot) throw new Error('Bot is offline');
+    if (!this.bot) throw new Error('MCMiner is offline');
     
     // 1. Detect OneBlock Pos mathematically
     let oneblock = { x: 0, y: 99, z: 0 };
@@ -1094,13 +1118,13 @@ class BotInstance {
   }
 
   async sendChat(message) {
-    if (!this.bot) throw new Error('Bot is offline');
+    if (!this.bot) throw new Error('MCMiner is offline');
     this.bot.chat(message);
     console.log(`[Web Chat] Sent: "${message}"`);
   }
 
   async startFloorPlacer() {
-    if (!this.bot) throw new Error('Bot is offline');
+    if (!this.bot) throw new Error('MCMiner is offline');
     if (this.miner) this.miner.stop();
     if (this.floorPlacer) {
       this.config.floorPlacer.enabled = true;
@@ -1109,7 +1133,7 @@ class BotInstance {
   }
 
   async stopFloorPlacer() {
-    if (!this.bot) throw new Error('Bot is offline');
+    if (!this.bot) throw new Error('MCMiner is offline');
     if (this.floorPlacer) {
       this.config.floorPlacer.enabled = false;
       this.floorPlacer.stop();
@@ -1135,7 +1159,7 @@ class BotInstance {
   }
 
   async warpToIsland() {
-    if (!this.bot) throw new Error('Bot is offline');
+    if (!this.bot) throw new Error('MCMiner is offline');
     this.bot.chat('/is');
     console.log(`[Web Action] Forced teleport back to island (/is)`);
   }
@@ -1154,7 +1178,7 @@ function syncBotsFromConfig() {
   
   for (const [username, inst] of activeBotsMap.entries()) {
     if (!currentEnabledUsernames.has(username)) {
-      console.log(`[System] Stopping disabled/removed bot: ${username}`);
+      console.log(`[System] Stopping disabled/removed MCMiner: ${username}`);
       inst.stop();
       activeBotsMap.delete(username);
     }
@@ -1168,7 +1192,7 @@ function syncBotsFromConfig() {
     const existingInst = activeBotsMap.get(username);
     
     if (!existingInst) {
-      console.log(`[System] Starting newly enabled bot: ${username}`);
+      console.log(`[System] Starting newly enabled MCMiner: ${username}`);
       const mergedConfig = mergeBotConfig(botCfg);
       const inst = new BotInstance(mergedConfig, activeBotsMap.size);
       activeBotsMap.set(username, inst);
@@ -1186,7 +1210,7 @@ function syncBotsFromConfig() {
       const passChanged = oldPass !== newPass;
       
       if (proxyChanged || passChanged) {
-        console.log(`[System] Config changed for bot ${username}. Restarting bot...`);
+        console.log(`[System] Config changed for MCMiner ${username}. Restarting MCMiner...`);
         existingInst.stop();
         const mergedConfig = mergeBotConfig(botCfg);
         const inst = new BotInstance(mergedConfig, existingInst.index);
@@ -1263,37 +1287,37 @@ const dashboardController = {
   },
   dropItem: async (username, slot) => {
     const botInst = activeBotsMap.get(username);
-    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    if (!botInst) throw new Error(`MCMiner ${username} is offline`);
     await botInst.dropItem(slot);
   },
   detectCoordinates: async (username) => {
     const botInst = activeBotsMap.get(username);
-    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    if (!botInst) throw new Error(`MCMiner ${username} is offline`);
     return await botInst.detectCoordinates();
   },
   sendChat: async (username, message) => {
     const botInst = activeBotsMap.get(username);
-    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    if (!botInst) throw new Error(`MCMiner ${username} is offline`);
     await botInst.sendChat(message);
   },
   warpToIsland: async (username) => {
     const botInst = activeBotsMap.get(username);
-    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    if (!botInst) throw new Error(`MCMiner ${username} is offline`);
     await botInst.warpToIsland();
   },
   startFloorPlacer: async (username) => {
     const botInst = activeBotsMap.get(username);
-    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    if (!botInst) throw new Error(`MCMiner ${username} is offline`);
     await botInst.startFloorPlacer();
   },
   stopFloorPlacer: async (username) => {
     const botInst = activeBotsMap.get(username);
-    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    if (!botInst) throw new Error(`MCMiner ${username} is offline`);
     await botInst.stopFloorPlacer();
   },
   configureFloorPlacer: async (username, settings) => {
     const botInst = activeBotsMap.get(username);
-    if (!botInst) throw new Error(`Bot ${username} is offline`);
+    if (!botInst) throw new Error(`MCMiner ${username} is offline`);
     await botInst.configureFloorPlacer(settings);
   },
   getConfig: () => {
@@ -1325,7 +1349,14 @@ const dashboardController = {
       }
     }
 
-    console.log('[System] Config in memory dynamically updated. Syncing bots...');
+    try {
+      fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+      console.log('[System] Config successfully saved to disk.');
+    } catch (e) {
+      console.error('[System Error] Failed to write updated config.json to disk:', e.message);
+    }
+
+    console.log('[System] Config in memory dynamically updated. Syncing MCMiner list...');
     syncBotsFromConfig();
   }
 };
@@ -1352,6 +1383,6 @@ import('socks-proxy-agent')
   })
   .catch(err => {
     console.error('[Proxy Error] Failed to load SocksProxyAgent:', err.message);
-    console.log('[System] Proceeding to sync bots without proxy capability.');
+    console.log('[System] Proceeding to sync MCMiners without proxy capability.');
     syncBotsFromConfig();
   });

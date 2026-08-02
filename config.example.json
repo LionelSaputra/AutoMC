@@ -59,7 +59,8 @@
     "miningDelayMs": 150,
     "randomMiningDelay": true,
     "minMiningDelayMs": 120,
-    "maxMiningDelayMs": 320
+    "maxMiningDelayMs": 320,
+    "autoManageInventory": true
   },
   "pricing": {
     "dirt": { "rawSellPrice": 0, "type": "KEEP" },

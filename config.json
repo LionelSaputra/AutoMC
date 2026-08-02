@@ -81,6 +81,7 @@
     "autoEat": true,
     "autoCombat": true,
     "autoSell": true,
+    "autoManageInventory": true,
     "autoCraft": false,
     "autoPlace": false,
     "autoSmelt": false,

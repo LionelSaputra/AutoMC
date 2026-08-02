@@ -87,84 +87,10 @@ class Miner {
         else if (heldName.startsWith('golden_')) multiplier = 12.0;
       }
 
-      // Efficiency enchantment speed boost (compatible with older NBT and newer 1.21 item components)
+      // Efficiency enchantment speed boost
       let efficiencyBoost = 0;
       if (heldItem) {
-        try {
-          console.log(`[Enchant Debug] name=${heldItem.name}`);
-          if (heldItem.enchants) console.log(`[Enchant Debug] enchants:`, heldItem.enchants);
-          if (heldItem.enchantments) console.log(`[Enchant Debug] enchantments:`, heldItem.enchantments);
-          if (heldItem.components) console.log(`[Enchant Debug] components:`, heldItem.components);
-          if (heldItem.nbt) console.log(`[Enchant Debug] nbt keys:`, Object.keys(heldItem.nbt.value || {}));
-        } catch (e) {
-          console.log(`[Enchant Debug Error] ${e.message}`);
-        }
-        let level = 0;
-
-        // 0. Try 1.21 components enchantment parsing directly
-        if (heldItem.components) {
-          try {
-            const enchComp = heldItem.components.find(c => c && c.type === 'enchantments');
-            if (enchComp && enchComp.data && Array.isArray(enchComp.data.enchantments)) {
-              const eff = enchComp.data.enchantments.find(e => {
-                if (!e) return false;
-                let name = '';
-                if (this.bot.registry && this.bot.registry.enchantments) {
-                  const regInfo = this.bot.registry.enchantments[e.id];
-                  if (regInfo && regInfo.name) {
-                    name = regInfo.name.toLowerCase();
-                  }
-                }
-                const idStr = String(e.id || '').toLowerCase();
-                return name.includes('efficiency') || idStr.includes('efficiency') || e.id === 8;
-              });
-              if (eff) level = eff.level || eff.lvl || 0;
-            }
-          } catch (e) {}
-        }
-        
-        // 1. Try standard enchants list
-        if (heldItem.enchants) {
-          try {
-            const raw = Array.isArray(heldItem.enchants) 
-              ? heldItem.enchants 
-              : (typeof heldItem.enchants === 'object' ? Object.values(heldItem.enchants) : []);
-            const eff = raw.find(e => {
-              if (!e) return false;
-              const name = String(e.name || e.id || '').toLowerCase();
-              return name.includes('efficiency');
-            });
-            if (eff) level = eff.lvl || eff.level || 0;
-          } catch (e) {}
-        }
-        
-        // 2. Try enchantments fallback
-        if (level === 0 && heldItem.enchantments) {
-          try {
-            const raw = Array.isArray(heldItem.enchantments) 
-              ? heldItem.enchantments 
-              : (typeof heldItem.enchantments === 'object' ? Object.values(heldItem.enchantments) : []);
-            const eff = raw.find(e => {
-              if (!e) return false;
-              const name = String(e.name || e.id || '').toLowerCase();
-              return name.includes('efficiency');
-            });
-            if (eff) level = eff.lvl || eff.level || 0;
-          } catch (e) {}
-        }
-
-        // 3. Try NBT tag fallback
-        if (level === 0 && heldItem.nbt) {
-          try {
-            const enchants = heldItem.nbt.value?.Enchantments?.value?.value || [];
-            const eff = enchants.find(e => {
-              const idVal = String(e.id?.value || '').toLowerCase();
-              return idVal.includes('efficiency');
-            });
-            if (eff) level = eff.lvl?.value || 0;
-          } catch (err) {}
-        }
-        
+        const level = this.getEfficiencyLevel(heldItem);
         if (level > 0 && multiplier > 1.0) {
           efficiencyBoost = level * level + 1;
         }
@@ -193,15 +119,89 @@ class Miner {
       if (blockBreakingDelta >= 1.0) return 0;
       const ticks = Math.ceil(1.0 / blockBreakingDelta);
       
-      // Dynamic buffer: stone/cobble doesn't need buffer (50ms buffer), ores need 300ms
-      let buffer = 50;
+      // Removed buffer for normal blocks to maximize breaking speed, 100ms for ores
+      let buffer = 0;
       if (blockName.includes('ore')) {
-        buffer = 300;
+        buffer = 100;
       }
       
       const time = ticks * 50 + buffer;
       return time;
     };
+  }
+
+  getEfficiencyLevel(item) {
+    if (!item) return 0;
+    
+    // 1. Try 1.21 components enchantment parsing
+    if (item.components) {
+      try {
+        const enchComp = item.components.find(c => c && c.type === 'enchantments');
+        if (enchComp && enchComp.data) {
+          if (enchComp.data.levels) {
+            const entry = Object.entries(enchComp.data.levels).find(([id]) => id.includes('efficiency'));
+            if (entry) return entry[1] || 0;
+          }
+          if (Array.isArray(enchComp.data.enchantments)) {
+            const eff = enchComp.data.enchantments.find(e => {
+              if (!e) return false;
+              let name = '';
+              if (this.bot.registry && this.bot.registry.enchantments) {
+                const regInfo = this.bot.registry.enchantments[e.id];
+                if (regInfo && regInfo.name) name = regInfo.name.toLowerCase();
+              }
+              const idStr = String(e.id || '').toLowerCase();
+              return name.includes('efficiency') || idStr.includes('efficiency') || e.id === 8;
+            });
+            if (eff) return eff.level || eff.lvl || 0;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 2. Try enchants list
+    if (item.enchants) {
+      try {
+        const raw = Array.isArray(item.enchants) 
+          ? item.enchants 
+          : (typeof item.enchants === 'object' ? Object.values(item.enchants) : []);
+        const eff = raw.find(e => {
+          if (!e) return false;
+          const name = String(e.name || e.id || '').toLowerCase();
+          return name.includes('efficiency');
+        });
+        if (eff) return eff.lvl || eff.level || 0;
+      } catch (e) {}
+    }
+
+    // 3. Try enchantments fallback
+    if (item.enchantments) {
+      try {
+        const raw = Array.isArray(item.enchantments) 
+          ? item.enchantments 
+          : (typeof item.enchantments === 'object' ? Object.values(item.enchantments) : []);
+        const eff = raw.find(e => {
+          if (!e) return false;
+          const name = String(e.name || e.id || '').toLowerCase();
+          return name.includes('efficiency');
+        });
+        if (eff) return eff.lvl || eff.level || 0;
+      } catch (e) {}
+    }
+
+    // 4. Try NBT tag
+    if (item.nbt) {
+      try {
+        const enchants = item.nbt.value?.Enchantments?.value?.value || [];
+        const eff = enchants.find(e => {
+          const idVal = String(e.id?.value || '').toLowerCase();
+          return idVal.includes('efficiency');
+        });
+        if (eff) return eff.lvl?.value || 0;
+      } catch (e) {}
+    }
+
+    return 0;
   }
 
   setupInventorySanitizer() {
@@ -330,6 +330,7 @@ class Miner {
   async start() {
     if (this.isMining) return;
     this.isMining = true;
+    this._lastBlockBreakTime = Date.now();
     console.log(`[Miner] Mining loop started at target coordinates (${this.oneblockPos.x}, ${this.oneblockPos.y}, ${this.oneblockPos.z})`);
 
     while (this.isMining) {
@@ -355,6 +356,20 @@ class Miner {
    */
   async mineCycle() {
     this.applyMineflayerOverrides();
+    
+    // Stuck Recovery: if the bot is on the subserver but hasn't broken a block in 20 seconds, run /is to warp back
+    if (this.isOnIsland) {
+      if (!this._lastBlockBreakTime) {
+        this._lastBlockBreakTime = Date.now();
+      }
+      if (Date.now() - this._lastBlockBreakTime > 20000) {
+        console.warn(`[Miner Recovery] No block broken for 20s (likely stuck or out of reach). Teleporting back with /is...`);
+        this.bot.chat('/is');
+        this._lastBlockBreakTime = Date.now(); // reset timer to prevent spamming
+        await this.sleep(4000);
+        return;
+      }
+    }
     const bypassIsCheck = this.config.strategy.bypassIsOnIslandCheck || false;
     if (!this.isOnIsland && !bypassIsCheck) {
       await this.sleep(1000);
@@ -379,7 +394,7 @@ class Miner {
         const lastWarnKey = `warn_coord_${axis}`;
         if (!this[lastWarnKey] || Date.now() - this[lastWarnKey] > 60000) {
           this[lastWarnKey] = Date.now();
-          console.warn(`[Miner Warning] Configured ${axis.toUpperCase()} coordinate (${val}) is ~5000 blocks away from bot's current position (${currentVal.toFixed(1)}). Please verify if your config has a coordinate typo or if the bot is on the wrong subserver/island!`);
+          console.warn(`[Miner Warning] Configured ${axis.toUpperCase()} coordinate (${val}) is ~5000 blocks away from MCMiner's current position (${currentVal.toFixed(1)}). Please verify if your config has a coordinate typo or if the MCMiner is on the wrong subserver/island!`);
         }
       }
     };
@@ -447,7 +462,7 @@ class Miner {
       const firstBlock = targetPositions[0] ? this.bot.blockAt(targetPositions[0]) : null;
       const bp = this.bot.entity.position;
       const flooredPos = `(${Math.floor(bp.x)}, ${Math.floor(bp.y)}, ${Math.floor(bp.z)})`;
-      console.log(`[Miner Debug] Bot Pos: ${flooredPos} (Float: ${bp.x.toFixed(2)}, ${bp.y.toFixed(2)}, ${bp.z.toFixed(2)}) | Target: ${targetPositions.map(p => `(${p.x},${p.y},${p.z})`).join('; ')} | First Block: ${firstBlock ? firstBlock.name : 'null'}`);
+      console.log(`[Miner Debug] MCMiner Pos: ${flooredPos} (Float: ${bp.x.toFixed(2)}, ${bp.y.toFixed(2)}, ${bp.z.toFixed(2)}) | Target: ${targetPositions.map(p => `(${p.x},${p.y},${p.z})`).join('; ')} | First Block: ${firstBlock ? firstBlock.name : 'null'}`);
       
       try {
         if (targetPositions.length > 0) {
@@ -469,7 +484,7 @@ class Miner {
 
     // Safety check: if bot fell into void (Y < 10), execute teleport recovery immediately
     if (this.bot.entity.position.y < 10) {
-      console.log('[Miner Recovery] Bot fell into void (Y < 10). Teleporting back with /is...');
+      console.log('[Miner Recovery] MCMiner fell into void (Y < 10). Teleporting back with /is...');
       this.bot.chat('/is');
       await this.sleep(4000);
       return;
@@ -565,7 +580,7 @@ class Miner {
     }
 
     const botPos = this.bot.entity.position;
-    console.log(`[Miner] Targeting "${originalName}" (Est. dig time: ${digTimeMs}ms, Tool: ${heldItem ? heldItem.name : 'hand'}) | Bot Pos: (${botPos.x.toFixed(2)}, ${botPos.y.toFixed(2)}, ${botPos.z.toFixed(2)})`);
+    console.log(`[Miner] Targeting "${originalName}" (Est. dig time: ${digTimeMs}ms, Tool: ${heldItem ? heldItem.name : 'hand'}) | MCMiner Pos: (${botPos.x.toFixed(2)}, ${botPos.y.toFixed(2)}, ${botPos.z.toFixed(2)})`);
 
     // Look at target block with a small randomized humanized offset to mimic micro mouse movement
     const offsetX = 0.28 + Math.random() * 0.44;
@@ -573,15 +588,7 @@ class Miner {
     const offsetZ = 0.28 + Math.random() * 0.44;
     await this.bot.lookAt(block.position.offset(offsetX, offsetY, offsetZ), true);
 
-    // Micro head-bob: slightly adjust gaze 1-2 times before starting dig (mimics human gaze adjustment)
-    const bobCount = Math.random() < 0.4 ? 1 : 0;
-    for (let b = 0; b < bobCount; b++) {
-      const bx = 0.28 + Math.random() * 0.44;
-      const by = 0.28 + Math.random() * 0.44;
-      const bz = 0.28 + Math.random() * 0.44;
-      await this.sleep(60 + Math.floor(Math.random() * 80));
-      await this.bot.lookAt(block.position.offset(bx, by, bz), true);
-    }
+    // Start dig immediately without head-bob delays
 
     const startTime = Date.now();
     let isDigging = true;
@@ -668,6 +675,7 @@ class Miner {
 
     if (isBroken) {
       this._consecutiveTimeouts = 0;
+      this._lastBlockBreakTime = Date.now();
       console.log(`[Miner SUCCESS] Block "${originalName}" broken! (Time: ${Date.now() - startTime}ms)`);
     }
 
@@ -828,12 +836,19 @@ class Miner {
         this._pickupAttempts.set(itemEntity.id, attempts + 1);
         collected++;
 
-        console.log(`[Auto-Pickup] Walking to item at (${itemEntity.position.x.toFixed(1)}, ${itemEntity.position.y.toFixed(1)}, ${itemEntity.position.z.toFixed(1)})...`);
-        await this.bot.lookAt(itemEntity.position, true);
-        this.bot.setControlState('forward', true);
-        await this.sleep(300);
-        this.bot.setControlState('forward', false);
-        await this.sleep(50);
+        const dist = botPos.distanceTo(itemEntity.position);
+        if (dist > 1.8) {
+          console.log(`[Auto-Pickup] Walking to item at (${itemEntity.position.x.toFixed(1)}, ${itemEntity.position.y.toFixed(1)}, ${itemEntity.position.z.toFixed(1)})...`);
+          await this.bot.lookAt(itemEntity.position, true);
+          this.bot.setControlState('forward', true);
+          const walkTime = dist > 3.5 ? 200 : 100;
+          await this.sleep(walkTime);
+          this.bot.setControlState('forward', false);
+          await this.sleep(20);
+        } else {
+          // Item is close enough to be picked up instantly, no movement delay needed
+          console.log(`[Auto-Pickup] Vacuuming close item at distance ${dist.toFixed(2)}m without delay`);
+        }
       }
 
       // Clean up attempts for entities that no longer exist
@@ -854,15 +869,14 @@ class Miner {
    */
   getRandomDelay() {
     const strat = this.config.strategy || {};
+    
+    // If randomMiningDelay is explicitly disabled, return the flat miningDelayMs or 0
+    if (strat.randomMiningDelay === false) {
+      return strat.miningDelayMs !== undefined ? strat.miningDelayMs : 50;
+    }
+
     const min = strat.minMiningDelayMs || 400;
     const max = strat.maxMiningDelayMs || 850;
-
-    // Rare long pause: 2% chance of a 3-6 second idle
-    if (Math.random() < 0.02) {
-      const idleMs = 3000 + Math.floor(Math.random() * 3000);
-      console.log(`[Anti-Detection] Inserting natural idle pause: ${idleMs}ms`);
-      return idleMs;
-    }
 
     // Gaussian approximation via sum of randoms (Box-Muller lite)
     let sum = 0;
@@ -1075,21 +1089,19 @@ class Miner {
 
     const getToolScore = (item) => {
       if (!item) return -1;
-      let tierScore = 0;
+      let multiplier = 1.0;
       const name = item.name || '';
-      if (name.includes('netherite'))     tierScore = 6000;
-      else if (name.includes('diamond'))   tierScore = 5000;
-      else if (name.includes('iron'))      tierScore = 4000;
-      else if (name.includes('stone'))     tierScore = 3000;
-      else if (name.includes('golden'))    tierScore = 2000;
-      else if (name.includes('wooden'))    tierScore = 1000;
+      if (name.includes('netherite'))     multiplier = 9.0;
+      else if (name.includes('diamond'))   multiplier = 8.0;
+      else if (name.includes('iron'))      multiplier = 6.0;
+      else if (name.includes('stone'))     multiplier = 4.0;
+      else if (name.includes('golden'))    multiplier = 12.0;
+      else if (name.includes('wooden'))    multiplier = 2.0;
 
-      let effLvl = 0;
-      if (item.enchants && Array.isArray(item.enchants)) {
-        const eff = item.enchants.find(e => e.name === 'efficiency' || e.name === 'efficiency_enchantment');
-        if (eff) effLvl = eff.lvl || 0;
-      }
-      return tierScore + effLvl;
+      const effLvl = this.getEfficiencyLevel(item);
+      const efficiencyBoost = effLvl > 0 ? (effLvl * effLvl + 1) : 0;
+      
+      return multiplier + efficiencyBoost;
     };
 
     const sortTools = (a, b) => getToolScore(b) - getToolScore(a);

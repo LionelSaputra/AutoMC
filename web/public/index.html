@@ -3,43 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MC Bot Dashboard</title>
-  <meta name="description" content="Dashboard web untuk mengelola bot Minecraft OneBlock secara real-time." />
+  <title>MCMiner Dashboard</title>
+  <meta name="description" content="Dashboard real-time untuk mengelola MCMiner Minecraft OneBlock dengan mudah." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.1.0" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=3.0.0" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
 
 <!-- ════════════════════ SIDEBAR ════════════════════ -->
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-logo">
-    <div class="logo-icon">⛏</div>
-    <span class="logo-text">MC<strong>Bot</strong></span>
+    <div class="logo-icon">
+      <svg class="logo-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21 3-9 9M14 5l7 7M11.5 8.5 13 10M17.5 4.5l2 2M15 3.5l5.5 5.5M3 21l3-3M6.5 14.5l3 3M4 17l3 3"/></svg>
+    </div>
+    <span class="logo-text">MC<strong>Miner</strong></span>
   </div>
 
   <nav class="sidebar-nav">
-    <a href="#section-overview"  class="nav-item active" data-section="overview">
-      <span class="nav-icon">📊</span><span class="nav-label">Overview</span>
+    <span class="nav-section-label">Monitor</span>
+    <a href="#section-overview" class="nav-item active" data-section="overview">
+      <span class="nav-icon"><svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>
+      <span class="nav-label">Overview</span>
     </a>
-    <a href="#section-bots"      class="nav-item" data-section="bots">
-      <span class="nav-icon">🤖</span><span class="nav-label">Kelola Bot</span>
+    <a href="#section-logs" class="nav-item" data-section="logs">
+      <span class="nav-icon"><svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+      <span class="nav-label">Live Logs</span>
     </a>
-    <a href="#section-features"  class="nav-item" data-section="features">
-      <span class="nav-icon">⚡</span><span class="nav-label">Fitur</span>
+
+    <span class="nav-section-label" style="margin-top:6px;">Manage</span>
+    <a href="#section-bots" class="nav-item" data-section="bots">
+      <span class="nav-icon"><svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+      <span class="nav-label">Kelola MCMiner</span>
     </a>
     <a href="#section-inventory" class="nav-item" data-section="inventory">
-      <span class="nav-icon">🎒</span><span class="nav-label">Isi Tas (Inventory)</span>
+      <span class="nav-icon"><svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+      <span class="nav-label">Inventory</span>
     </a>
-    <a href="#section-config"    class="nav-item" data-section="config">
-      <span class="nav-icon">⚙️</span><span class="nav-label">Konfigurasi</span>
+    <a href="#section-features" class="nav-item" data-section="features">
+      <span class="nav-icon"><svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+      <span class="nav-label">Fitur</span>
     </a>
-    <a href="#section-pricing"   class="nav-item" data-section="pricing">
-      <span class="nav-icon">💰</span><span class="nav-label">Harga Item</span>
+
+    <span class="nav-section-label" style="margin-top:6px;">Settings</span>
+    <a href="#section-config" class="nav-item" data-section="config">
+      <span class="nav-icon"><svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+      <span class="nav-label">Konfigurasi</span>
     </a>
-    <a href="#section-logs"      class="nav-item" data-section="logs">
-      <span class="nav-icon">📋</span><span class="nav-label">Live Logs</span>
+    <a href="#section-pricing" class="nav-item" data-section="pricing">
+      <span class="nav-icon"><svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span>
+      <span class="nav-label">Harga Item</span>
     </a>
   </nav>
 
@@ -54,14 +69,14 @@
 <!-- ════════════════════ MAIN ════════════════════ -->
 <main class="main-content">
 
-  <!-- ── TOPBAR ──────────────────────────────── -->
+  <!-- ── TOPBAR ────────────────────────────────── -->
   <header class="topbar">
     <button class="menu-btn" id="menu-btn" aria-label="Toggle menu">☰</button>
     <h1 class="page-title" id="page-title">Overview</h1>
     <div class="topbar-right">
-      <div class="bot-selector-wrap" style="margin-right: 15px; display: flex; align-items: center; gap: 8px;">
-        <span style="font-size: 0.85rem; color: var(--text-secondary);">Bot:</span>
-        <select id="active-bot-select" class="select-input" onchange="App.selectBot(this.value)" style="padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; width: 140px;">
+      <div class="bot-selector-wrap">
+        <span class="bot-selector-label">Bot:</span>
+        <select id="active-bot-select" class="select-input select-sm" onchange="App.selectBot(this.value)" style="width:145px; padding:7px 12px;">
           <!-- Dinamis -->
         </select>
       </div>
@@ -75,10 +90,10 @@
   <!-- ══════════════ SECTION: OVERVIEW ══════════════ -->
   <section class="section active" id="section-overview">
 
-    <!-- Status Cards -->
+    <!-- Status Cards (Bento Grid) -->
     <div class="cards-grid">
       <div class="card card-status" id="card-bot-status">
-        <div class="card-label">Status Bot</div>
+        <div class="card-label">Status MCMiner</div>
         <div class="card-value" id="bot-phase">--</div>
         <div class="card-sub" id="bot-username">--</div>
       </div>
@@ -88,7 +103,7 @@
         <div class="health-bar-wrap"><div class="health-bar" id="health-bar"></div></div>
       </div>
       <div class="card">
-        <div class="card-label">Progress OneBlock</div>
+        <div class="card-label">OneBlock Progress</div>
         <div class="card-value" id="bot-progress">--</div>
         <div class="health-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
       </div>
@@ -105,117 +120,142 @@
       </div>
     </div>
 
+    <!-- Metrics & Visualization Row -->
+    <div class="metrics-row">
+      <div class="glass-card visual-card">
+        <h2 class="card-title">
+          <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+          Top-down Map Radar (2D)
+        </h2>
+        <p class="card-desc">Posisi real-time bot terhadap OneBlock, Chest, dan batas lantai.</p>
+        <div class="canvas-wrap" style="display: flex; justify-content: center; align-items: center; padding: 10px 0;">
+          <canvas id="radar-canvas" width="280" height="280" style="background: #000; border: 1px solid var(--border); border-radius: var(--radius-sm);"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-card visual-card">
+        <h2 class="card-title">
+          <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          Grafik Efisiensi Profit
+        </h2>
+        <p class="card-desc">Kecepatan laju hancur block per menit secara real-time.</p>
+        <div class="chart-wrap" style="position: relative; height: 280px; width: 100%; display: flex; align-items: center; justify-content: center;">
+          <canvas id="metrics-chart" style="max-height: 280px;"></canvas>
+        </div>
+      </div>
+    </div>
+
     <!-- Bot Controls -->
     <div class="glass-card control-card">
-      <h2 class="card-title">🎮 Kontrol Bot</h2>
+      <h2 class="card-title">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="3"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="11" x2="15.01" y2="11"/><line x1="18" y1="13" x2="18.01" y2="13"/></svg>
+        Kontrol MCMiner
+      </h2>
       <div class="control-buttons">
         <button class="btn btn-start" id="btn-start" onclick="App.startBot()">
-          <span class="btn-icon">▶</span> Start Bot
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Start MCMiner
         </button>
         <button class="btn btn-stop" id="btn-stop" onclick="App.stopBot()">
-          <span class="btn-icon">⏹</span> Stop Bot
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+          Stop MCMiner
         </button>
         <button class="btn btn-restart" id="btn-restart" onclick="App.restartBot()">
-          <span class="btn-icon">↺</span> Restart
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+          Restart
         </button>
       </div>
       <div class="last-action" id="last-action">--</div>
     </div>
 
-    <!-- Quick Actions & Remote Chat Console -->
+    <!-- Quick Actions & Chat Console -->
     <div class="glass-card">
-      <h2 class="card-title">💬 Aksi Cepat & Konsol Chat</h2>
+      <h2 class="card-title">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Aksi Cepat &amp; Konsol Chat
+      </h2>
       <p class="card-desc">Kirim command/chat ke server Minecraft atau lakukan teleportasi darurat.</p>
-      
-      <div style="display: flex; gap: 10px; margin-bottom: 15px;">
-        <button class="btn btn-primary" onclick="App.warpToIsland()" style="flex: 1; padding: 10px; background: rgba(52, 152, 219, 0.2); border: 1px solid rgba(52, 152, 219, 0.4); color: #3498db;">🏝 Teleport ke Island (/is)</button>
+
+      <div class="quick-actions-row">
+        <button class="quick-action-btn" onclick="App.warpToIsland()">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+          Teleport ke Island (/is)
+        </button>
       </div>
 
-      <div style="display: flex; gap: 10px;">
-        <input type="text" id="chat-input" placeholder="Ketik pesan atau command (misal: /money, Halo semua)..." style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" onkeydown="if(event.key === 'Enter') App.sendChat()" />
-        <button class="btn btn-primary" onclick="App.sendChat()" style="padding: 10px 20px;">💬 Kirim</button>
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" placeholder="Ketik pesan atau command (misal: /money, Halo semua)..." onkeydown="if(event.key === 'Enter') App.sendChat()" />
+        <button class="btn btn-primary" onclick="App.sendChat()" style="padding: 10px 20px; white-space:nowrap;">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          Kirim
+        </button>
       </div>
     </div>
 
-    <!-- Floor Builder Mode Card -->
+    <!-- Floor Builder -->
     <div class="glass-card" id="card-floor-placer">
-      <div class="card-title-row" style="display: flex; justify-content: space-between; align-items: center;">
-        <h2 class="card-title">🧱 Pemasang Lantai Otomatis (Floor Placer)</h2>
-        <label class="switch-container" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-          <span style="font-size: 0.85rem; color: var(--text-secondary);" id="floor-status-text">Nonaktif</span>
-          <input type="checkbox" id="floor-placer-toggle" onchange="App.toggleFloorPlacer(this.checked)" style="width: 40px; height: 20px; accent-color: var(--accent);" />
+      <div class="floor-toggle-row">
+        <h2 class="card-title">
+          <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          Floor Placer Otomatis
+        </h2>
+        <label class="switch-label">
+          <span class="switch-text" id="floor-status-text">Nonaktif</span>
+          <input type="checkbox" class="switch-input" id="floor-placer-toggle" onchange="App.toggleFloorPlacer(this.checked)" />
         </label>
       </div>
-      <p class="card-desc">Bot akan berjalan mengambil blok di chest lalu menyusun lantai di sekeliling OneBlock.</p>
-      
-      <div class="form-row" style="display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap;">
+      <p class="card-desc" style="margin-top:12px;">MCMiner akan mengambil blok dari chest lalu menyusun lantai di sekeliling OneBlock secara otomatis.</p>
+
+      <div class="form-row" style="margin-top: 4px;">
         <div class="form-group" style="flex: 1; min-width: 100px;">
-          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Radius Lantai</label>
-          <input type="number" id="floor-radius" value="5" min="1" max="25" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+          <label>Radius Lantai</label>
+          <input type="number" id="floor-radius" value="5" min="1" max="25" />
         </div>
         <div class="form-group" style="flex: 1; min-width: 100px;">
-          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Y-Level Lantai</label>
-          <input type="number" id="floor-yLevel" value="98" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+          <label>Y-Level Lantai</label>
+          <input type="number" id="floor-yLevel" value="98" />
         </div>
         <div class="form-group" style="flex: 2; min-width: 180px;">
-          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Chest Bahan (X, Y, Z)</label>
-          <div style="display: flex; gap: 4px;">
-            <input type="number" id="floor-chest-x" placeholder="X" style="width: 33%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
-            <input type="number" id="floor-chest-y" placeholder="Y" style="width: 33%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
-            <input type="number" id="floor-chest-z" placeholder="Z" style="width: 33%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
+          <label>Chest Bahan (X, Y, Z)</label>
+          <div style="display: flex; gap: 6px;">
+            <input type="number" id="floor-chest-x" placeholder="X" style="width:33%;" />
+            <input type="number" id="floor-chest-y" placeholder="Y" style="width:33%;" />
+            <input type="number" id="floor-chest-z" placeholder="Z" style="width:33%;" />
           </div>
         </div>
       </div>
 
-      <!-- Custom Bounds Toggle -->
-      <div style="margin-top: 12px; display: flex; align-items: center; gap: 8px;">
-        <input type="checkbox" id="floor-custom-bounds-toggle" onchange="App.toggleCustomBoundsFields(this.checked)" style="accent-color: var(--accent); cursor: pointer;" />
-        <label for="floor-custom-bounds-toggle" style="font-size: 0.85rem; color: var(--text-secondary); cursor: pointer; user-select: none;">Gunakan Batas Kustom (Asimetris / Sesuai Border)</label>
+      <!-- Custom Bounds -->
+      <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px;">
+        <input type="checkbox" id="floor-custom-bounds-toggle" onchange="App.toggleCustomBoundsFields(this.checked)" style="accent-color: var(--accent); cursor: pointer; width:15px; height:15px;" />
+        <label for="floor-custom-bounds-toggle" style="font-size: 12.5px; color: var(--text-secondary); cursor: pointer; user-select: none;">Gunakan Batas Kustom (Asimetris / Sesuai Border)</label>
       </div>
-
-      <!-- Custom Bounds Coordinates Row -->
       <div class="form-row" id="floor-bounds-row" style="display: none; gap: 10px; margin-top: 12px; flex-wrap: wrap;">
-        <div class="form-group" style="flex: 1; min-width: 80px;">
-          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Min X</label>
-          <input type="number" id="floor-min-x" placeholder="Min X" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
-        </div>
-        <div class="form-group" style="flex: 1; min-width: 80px;">
-          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Max X</label>
-          <input type="number" id="floor-max-x" placeholder="Max X" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
-        </div>
-        <div class="form-group" style="flex: 1; min-width: 80px;">
-          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Min Z</label>
-          <input type="number" id="floor-min-z" placeholder="Min Z" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
-        </div>
-        <div class="form-group" style="flex: 1; min-width: 80px;">
-          <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">Max Z</label>
-          <input type="number" id="floor-max-z" placeholder="Max Z" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white;" />
-        </div>
+        <div class="form-group" style="flex: 1; min-width: 80px;"><label>Min X</label><input type="number" id="floor-min-x" placeholder="Min X" /></div>
+        <div class="form-group" style="flex: 1; min-width: 80px;"><label>Max X</label><input type="number" id="floor-max-x" placeholder="Max X" /></div>
+        <div class="form-group" style="flex: 1; min-width: 80px;"><label>Min Z</label><input type="number" id="floor-min-z" placeholder="Min Z" /></div>
+        <div class="form-group" style="flex: 1; min-width: 80px;"><label>Max Z</label><input type="number" id="floor-max-z" placeholder="Max Z" /></div>
       </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; gap: 10px;">
-        <button class="btn btn-sm" onclick="App.saveFloorSettings()" style="padding: 8px 16px; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71;">💾 Simpan Pengaturan</button>
-        <div style="text-align: right; font-size: 0.85rem; color: var(--text-secondary);" id="floor-placer-progress-text">Progres: --</div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 10px; flex-wrap: wrap;">
+        <button class="btn btn-ghost btn-sm" onclick="App.saveFloorSettings()">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          Simpan Pengaturan
+        </button>
+        <span style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);" id="floor-placer-progress-text">Progres: --</span>
       </div>
-
-      <div class="health-bar-wrap" style="margin-top: 10px; height: 10px; background: rgba(255,255,255,0.05); border-radius: 5px; overflow: hidden;">
-        <div class="progress-bar" id="floor-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.4s ease;"></div>
-      </div>
-    </div>
-
-    <!-- Statistik Real-time -->
-    <div class="glass-card">
-      <h2 class="card-title">📈 Statistik Kinerja Bot</h2>
-      <p class="card-desc" style="margin-bottom: 10px;">Grafik real-time untuk memantau kecepatan mining, kapasitas tas, dan daya tahan alat.</p>
-      <div class="chart-container" style="position: relative; height: 300px; width: 100%;">
-        <canvas id="performance-chart"></canvas>
+      <div class="floor-progress-wrap">
+        <div class="floor-progress-fill" id="floor-progress-bar"></div>
       </div>
     </div>
 
     <!-- Recent Logs Preview -->
     <div class="glass-card">
       <div class="card-title-row">
-        <h2 class="card-title">📋 Log Terbaru</h2>
+        <h2 class="card-title">
+          <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          Log Terbaru
+        </h2>
         <a class="link-btn" data-section="logs" href="#section-logs" onclick="App.switchSection('logs')">Lihat Semua →</a>
       </div>
       <div class="log-preview" id="log-preview"></div>
@@ -223,112 +263,124 @@
 
   </section>
 
-  <!-- ══════════════ SECTION: BOTS (KELOLA BOT) ══════════════ -->
+  <!-- ══════════════ SECTION: BOTS ══════════════ -->
   <section class="section" id="section-bots">
     <div class="glass-card">
       <div class="card-title-row">
-        <h2 class="card-title">🤖 Kelola Bot (Multi-Bot)</h2>
-        <button class="btn btn-ghost btn-sm" onclick="App.showAddBotForm()">+ Tambah Bot</button>
+        <h2 class="card-title">
+          <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Kelola MCMiner (Multi-Miner)
+        </h2>
+        <button class="btn btn-ghost btn-sm" onclick="App.showAddBotForm()">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Tambah MCMiner
+        </button>
       </div>
-      <p class="card-desc">Daftar bot yang dikonfigurasi. Anda dapat menghidupkan/mematikan bot individual dan mengatur proxy mereka.</p>
-      
+      <p class="card-desc">Daftar MCMiner yang dikonfigurasi. Hidupkan/matikan MCMiner individual dan atur proxy mereka.</p>
+
       <div class="pricing-table-wrap">
         <table class="pricing-table">
           <thead>
             <tr>
               <th>Username</th>
               <th>Status Proxy</th>
-              <th>Status Bot</th>
+              <th>Status MCMiner</th>
               <th>Aksi</th>
             </tr>
           </thead>
           <tbody id="bots-tbody">
-            <tr><td colspan="4" class="table-loading">Memuat data bot...</td></tr>
+            <tr><td colspan="4" class="table-loading">Memuat data MCMiner...</td></tr>
           </tbody>
         </table>
       </div>
     </div>
 
     <!-- Form Add/Edit Bot -->
-    <div class="glass-card" id="bot-form-card" style="margin-top: 20px; display: none;">
-      <h2 class="card-title" id="bot-form-title">👤 Tambah Bot Baru</h2>
-      <form id="bot-form" onsubmit="return false;" style="margin-top: 15px;">
+    <div class="glass-card" id="bot-form-card" style="display: none;">
+      <h2 class="card-title" id="bot-form-title">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+        Tambah MCMiner Baru
+      </h2>
+      <form id="bot-form" onsubmit="return false;" style="margin-top: 18px;">
         <input type="hidden" id="bot-form-index" value="-1" />
         <div class="form-row">
           <div class="form-group">
-            <label for="bot-form-username">Username Bot</label>
-            <input type="text" id="bot-form-username" placeholder="BagasGanteng67" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+            <label for="bot-form-username">Username MCMiner</label>
+            <input type="text" id="bot-form-username" placeholder="BagasGanteng67" />
           </div>
           <div class="form-group">
             <label for="bot-form-password">Password (Opsional)</label>
-            <input type="password" id="bot-form-password" placeholder="Biarkan kosong untuk default global" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+            <input type="password" id="bot-form-password" placeholder="Biarkan kosong untuk default global" />
           </div>
         </div>
-        
+
         <div class="form-group-title">🔒 Pengaturan Proxy (Khusus Bot Ini)</div>
         <div class="form-row">
           <div class="form-group" style="flex: 0 0 150px;">
             <label for="bot-form-proxy-enabled">Gunakan Proxy</label>
-            <select id="bot-form-proxy-enabled" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;">
+            <select id="bot-form-proxy-enabled">
               <option value="false">Nonaktif</option>
               <option value="true">Aktif</option>
             </select>
           </div>
           <div class="form-group">
             <label for="bot-form-proxy-url">Proxy URL (SOCKS5 / HTTP)</label>
-            <input type="text" id="bot-form-proxy-url" placeholder="socks5://username:password@ip:port" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+            <input type="text" id="bot-form-proxy-url" placeholder="socks5://username:password@ip:port" />
           </div>
         </div>
 
-        <div class="form-group-title">🎮 Subserver & Island (Khusus Bot Ini)</div>
+        <div class="form-group-title">🎮 Subserver &amp; Island (Khusus MCMiner Ini)</div>
         <div class="form-row">
           <div class="form-group">
             <label for="bot-form-join-cmd">Command Join Subserver (misal: /server oneblock2)</label>
-            <input type="text" id="bot-form-join-cmd" placeholder="Biarkan kosong untuk default global" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+            <input type="text" id="bot-form-join-cmd" placeholder="Biarkan kosong untuk default global" />
           </div>
           <div class="form-group">
             <label for="bot-form-island-cmd">Command Island (misal: /is)</label>
-            <input type="text" id="bot-form-island-cmd" placeholder="Biarkan kosong untuk default global" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+            <input type="text" id="bot-form-island-cmd" placeholder="Biarkan kosong untuk default global" />
           </div>
         </div>
 
         <div class="form-group-title">📍 Koordinat Target (Khusus Bot Ini)</div>
         <div class="form-row">
           <div class="form-group form-group-sm" style="flex: 1;">
-            <label style="color: var(--text-secondary);">OneBlock X, Y, Z</label>
-            <div style="display: flex; gap: 4px;">
-              <input type="number" id="bot-form-ob-x" placeholder="X" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
-              <input type="number" id="bot-form-ob-y" placeholder="Y" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
-              <input type="number" id="bot-form-ob-z" placeholder="Z" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+            <label>OneBlock X, Y, Z</label>
+            <div style="display: flex; gap: 6px;">
+              <input type="number" id="bot-form-ob-x" placeholder="X" style="width:33%;" />
+              <input type="number" id="bot-form-ob-y" placeholder="Y" style="width:33%;" />
+              <input type="number" id="bot-form-ob-z" placeholder="Z" style="width:33%;" />
             </div>
           </div>
           <div class="form-group form-group-sm" style="flex: 1;">
-            <label style="color: var(--text-secondary);">Chest X, Y, Z</label>
-            <div style="display: flex; gap: 4px;">
-              <input type="number" id="bot-form-chest-x" placeholder="X" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
-              <input type="number" id="bot-form-chest-y" placeholder="Y" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
-              <input type="number" id="bot-form-chest-z" placeholder="Z" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+            <label>Chest X, Y, Z</label>
+            <div style="display: flex; gap: 6px;">
+              <input type="number" id="bot-form-chest-x" placeholder="X" style="width:33%;" />
+              <input type="number" id="bot-form-chest-y" placeholder="Y" style="width:33%;" />
+              <input type="number" id="bot-form-chest-z" placeholder="Z" style="width:33%;" />
             </div>
           </div>
         </div>
 
         <div class="form-row" style="margin-top: 10px;">
           <div class="form-group form-group-sm" style="flex: 1;">
-            <label style="color: var(--text-secondary);">Berdiri Bot X, Y, Z</label>
-            <div style="display: flex; gap: 4px;">
-              <input type="number" id="bot-form-stand-x" placeholder="X" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
-              <input type="number" id="bot-form-stand-y" placeholder="Y" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
-              <input type="number" id="bot-form-stand-z" placeholder="Z" style="width: 33%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+            <label>Posisi Berdiri X, Y, Z</label>
+            <div style="display: flex; gap: 6px;">
+              <input type="number" id="bot-form-stand-x" placeholder="X" style="width:33%;" />
+              <input type="number" id="bot-form-stand-y" placeholder="Y" style="width:33%;" />
+              <input type="number" id="bot-form-stand-z" placeholder="Z" style="width:33%;" />
             </div>
           </div>
           <div class="form-group" style="flex: 1;">
-            <label for="bot-form-cobgen-list" style="color: var(--text-secondary);">Cobble Gen List (X,Y,Z atau X,Y,Z; X,Y,Z)</label>
-            <input type="text" id="bot-form-cobgen-list" placeholder="Contoh: 159005,100,-78001" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 8px;" />
+            <label for="bot-form-cobgen-list">Cobble Gen List (X,Y,Z atau X,Y,Z; X,Y,Z)</label>
+            <input type="text" id="bot-form-cobgen-list" placeholder="Contoh: 159005,100,-78001" />
           </div>
         </div>
 
-        <div class="form-actions" style="margin-top: 20px;">
-          <button type="button" class="btn btn-primary" onclick="App.saveBotForm()">💾 Simpan Bot</button>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" onclick="App.saveBotForm()">
+            <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Simpan MCMiner
+          </button>
           <button type="button" class="btn btn-ghost" onclick="App.hideBotForm()">Batal</button>
         </div>
       </form>
@@ -338,17 +390,25 @@
   <!-- ══════════════ SECTION: FEATURES ══════════════ -->
   <section class="section" id="section-features">
     <div class="glass-card">
-      <h2 class="card-title">⚡ Toggle Fitur</h2>
-      <p class="card-desc">Aktifkan atau nonaktifkan fitur bot. Perubahan akan disimpan otomatis ke <code>config.json</code>. Restart bot agar berlaku.</p>
+      <h2 class="card-title">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Toggle Fitur
+      </h2>
+      <p class="card-desc">Aktifkan atau nonaktifkan fitur MCMiner. Perubahan disimpan otomatis ke <code>config.json</code>. Restart MCMiner agar berlaku.</p>
 
       <div class="features-grid" id="features-grid">
-        <!-- Diisi oleh app.js -->
         <div class="loading-placeholder">Memuat konfigurasi...</div>
       </div>
 
       <div class="feature-actions">
-        <button class="btn btn-primary" onclick="App.saveFeatures()">💾 Simpan Fitur</button>
-        <button class="btn btn-restart" onclick="App.saveAndRestart()">💾 Simpan & Restart Bot</button>
+        <button class="btn btn-primary" onclick="App.saveFeatures()">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          Simpan Fitur
+        </button>
+        <button class="btn btn-restart" onclick="App.saveAndRestart()">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+          Simpan &amp; Restart
+        </button>
       </div>
     </div>
   </section>
@@ -356,7 +416,10 @@
   <!-- ══════════════ SECTION: CONFIG ══════════════ -->
   <section class="section" id="section-config">
     <div class="glass-card">
-      <h2 class="card-title">⚙️ Konfigurasi Bot</h2>
+      <h2 class="card-title">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Konfigurasi MCMiner
+      </h2>
       <p class="card-desc">Edit pengaturan server dan strategi. Klik <strong>Simpan</strong> untuk menulis ulang <code>config.json</code>.</p>
 
       <form id="config-form" onsubmit="return false;">
@@ -374,7 +437,7 @@
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="cfg-username">Username Bot</label>
+            <label for="cfg-username">Username MCMiner</label>
             <input type="text" id="cfg-username" placeholder="BotName" />
           </div>
           <div class="form-group">
@@ -399,14 +462,14 @@
         <div class="form-row">
           <div class="form-group" style="flex: 0 0 150px;">
             <label for="cfg-proxy-enabled">Gunakan Proxy</label>
-            <select id="cfg-proxy-enabled" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;">
+            <select id="cfg-proxy-enabled">
               <option value="false">Nonaktif</option>
               <option value="true">Aktif</option>
             </select>
           </div>
           <div class="form-group">
             <label for="cfg-proxy-url">Proxy URL (SOCKS5 / HTTP)</label>
-            <input type="text" id="cfg-proxy-url" placeholder="socks5://username:password@ip:port" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+            <input type="text" id="cfg-proxy-url" placeholder="socks5://username:password@ip:port" />
           </div>
         </div>
 
@@ -426,65 +489,47 @@
           </div>
         </div>
 
-        <div class="form-title-row-coords" style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 5px;">
-          <div class="form-group-title" style="margin-top: 0; margin-bottom: 0;">📍 Deteksi Lokasi</div>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="App.autoDetectCoordinates()" style="padding: 4px 10px; font-size: 0.85rem; border: 1px solid var(--accent); color: var(--accent); background: rgba(46, 204, 113, 0.1);">🔄 Set Otomatis via Bot</button>
+        <div class="form-group-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="display:flex; align-items:center; gap:8px;">
+            <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+            Deteksi Lokasi
+          </span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-autodetect" onclick="App.autoDetectCoordinates()" style="border-color: var(--accent); color: var(--accent); background: var(--accent-glow);">
+            <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+            Set Otomatis via MCMiner
+          </button>
         </div>
 
         <div class="form-group-title">📍 Koordinat OneBlock</div>
         <div class="form-row">
-          <div class="form-group form-group-sm">
-            <label for="cfg-ob-x">X</label>
-            <input type="number" id="cfg-ob-x" />
-          </div>
-          <div class="form-group form-group-sm">
-            <label for="cfg-ob-y">Y</label>
-            <input type="number" id="cfg-ob-y" />
-          </div>
-          <div class="form-group form-group-sm">
-            <label for="cfg-ob-z">Z</label>
-            <input type="number" id="cfg-ob-z" />
-          </div>
+          <div class="form-group form-group-sm"><label for="cfg-ob-x">X</label><input type="number" id="cfg-ob-x" /></div>
+          <div class="form-group form-group-sm"><label for="cfg-ob-y">Y</label><input type="number" id="cfg-ob-y" /></div>
+          <div class="form-group form-group-sm"><label for="cfg-ob-z">Z</label><input type="number" id="cfg-ob-z" /></div>
         </div>
 
         <div class="form-group-title">📦 Koordinat Chest</div>
         <div class="form-row">
-          <div class="form-group form-group-sm">
-            <label for="cfg-chest-x">X</label>
-            <input type="number" id="cfg-chest-x" />
-          </div>
-          <div class="form-group form-group-sm">
-            <label for="cfg-chest-y">Y</label>
-            <input type="number" id="cfg-chest-y" />
-          </div>
-          <div class="form-group form-group-sm">
-            <label for="cfg-chest-z">Z</label>
-            <input type="number" id="cfg-chest-z" />
-          </div>
+          <div class="form-group form-group-sm"><label for="cfg-chest-x">X</label><input type="number" id="cfg-chest-x" /></div>
+          <div class="form-group form-group-sm"><label for="cfg-chest-y">Y</label><input type="number" id="cfg-chest-y" /></div>
+          <div class="form-group form-group-sm"><label for="cfg-chest-z">Z</label><input type="number" id="cfg-chest-z" /></div>
         </div>
 
-        <div class="form-group-title">🪨 Koordinat Target Cobble Gen (Manual)</div>
+        <div class="form-group-title">🪨 Koordinat Cobble Gen (Manual)</div>
         <div class="form-row">
           <div class="form-group" style="width: 100%;">
-            <label for="cfg-cobgen-list">Koordinat (Format: X,Y,Z atau X,Y,Z; X,Y,Z untuk banyak block)</label>
-            <input type="text" id="cfg-cobgen-list" placeholder="Contoh: 0,60,0 atau 0,60,0; 0,60,-1" style="width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; padding: 10px;" />
+            <label for="cfg-cobgen-list">Koordinat (Format: X,Y,Z atau X,Y,Z; X,Y,Z)</label>
+            <input type="text" id="cfg-cobgen-list" placeholder="Contoh: 0,60,0 atau 0,60,0; 0,60,-1" />
           </div>
         </div>
 
-        <div class="form-group-title">🚶 Koordinat Berdiri Bot (Manual)</div>
+        <div class="form-group-title">
+          <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/></svg>
+          Posisi Berdiri MCMiner (Manual)
+        </div>
         <div class="form-row">
-          <div class="form-group form-group-sm">
-            <label for="cfg-stand-x">X</label>
-            <input type="number" id="cfg-stand-x" />
-          </div>
-          <div class="form-group form-group-sm">
-            <label for="cfg-stand-y">Y</label>
-            <input type="number" id="cfg-stand-y" />
-          </div>
-          <div class="form-group form-group-sm">
-            <label for="cfg-stand-z">Z</label>
-            <input type="number" id="cfg-stand-z" />
-          </div>
+          <div class="form-group form-group-sm"><label for="cfg-stand-x">X</label><input type="number" id="cfg-stand-x" /></div>
+          <div class="form-group form-group-sm"><label for="cfg-stand-y">Y</label><input type="number" id="cfg-stand-y" /></div>
+          <div class="form-group form-group-sm"><label for="cfg-stand-z">Z</label><input type="number" id="cfg-stand-z" /></div>
         </div>
 
         <div class="form-group-title">🎮 Subserver</div>
@@ -500,30 +545,49 @@
         </div>
 
         <div class="form-actions">
-          <button type="button" class="btn btn-primary" onclick="App.saveConfig()">💾 Simpan Config</button>
-          <button type="button" class="btn btn-restart" onclick="App.saveConfigAndRestart()">💾 Simpan & Restart Bot</button>
+          <button type="button" class="btn btn-primary" onclick="App.saveConfig()">
+            <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Simpan Config
+          </button>
+          <button type="button" class="btn btn-restart" onclick="App.saveConfigAndRestart()">
+            <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+            Simpan &amp; Restart
+          </button>
           <button type="button" class="btn btn-ghost" onclick="App.loadConfig()">↺ Reset</button>
         </div>
 
-        <div class="form-group-title" style="margin-top: 30px;">📋 Railway Environment Variable (BOT_CONFIG_JSON)</div>
-        <p class="card-desc">Salin teks JSON di bawah ini dan tempelkan ke variabel <code>BOT_CONFIG_JSON</code> di Railway dashboard Anda agar konfigurasi ini tetap tersimpan setelah restart/redeploy.</p>
+        <div class="form-group-title" style="margin-top: 28px;">📋 Railway ENV Variable (BOT_CONFIG_JSON)</div>
+        <p class="card-desc">Salin JSON di bawah dan tempelkan ke variabel <code>BOT_CONFIG_JSON</code> di Railway dashboard agar konfigurasi tetap tersimpan setelah restart/redeploy.</p>
         <div style="position: relative; margin-top: 10px;">
-          <textarea id="cfg-json-output" readonly style="width: 100%; height: 180px; font-family: monospace; font-size: 0.85rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.3); color: #2ecc71; padding: 10px; box-sizing: border-box; resize: none;"></textarea>
-          <button type="button" class="btn btn-sm btn-ghost" onclick="App.copyConfigJson()" style="position: absolute; right: 10px; bottom: 15px; padding: 6px 12px; font-size: 0.8rem; background: rgba(46,204,113,0.2); border: 1px solid var(--accent); color: white;">📋 Salin JSON</button>
+          <textarea id="cfg-json-output" readonly></textarea>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="App.copyConfigJson()" style="position: absolute; right: 10px; bottom: 14px; background: rgba(34,197,94,0.15); border-color: var(--accent); color: var(--text-primary);">📋 Salin JSON</button>
         </div>
       </form>
     </div>
   </section>
 
-
   <!-- ══════════════ SECTION: INVENTORY ══════════════ -->
   <section class="section" id="section-inventory">
     <div class="glass-card">
       <div class="card-title-row">
-        <h2 class="card-title">🎒 Isi Tas Bot (Inventory)</h2>
-        <button class="btn btn-ghost btn-sm" onclick="App.refreshInventory()">🔄 Segarkan</button>
+        <h2 class="card-title">
+          <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          Inventory MCMiner
+        </h2>
+        <button class="btn btn-ghost btn-sm" id="btn-inventory-refresh" onclick="App.refreshInventory()">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+          Segarkan
+        </button>
       </div>
-      <p class="card-desc">Berikut adalah daftar item yang sedang ada di dalam tas bot. Anda dapat membuang (drop) item dari slot tertentu secara real-time.</p>
+      <p class="card-desc">Daftar item di dalam tas MCMiner saat ini. Anda dapat membuang (drop) item dari slot tertentu secara real-time.</p>
+
+      <!-- Visual Inventory Grid Container -->
+      <div class="inventory-grid-container" id="inventory-grid-card" style="display: none; margin-bottom: 24px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 24px;">
+        <h3 style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); margin-bottom: 12px;">Visual Inventory Grid</h3>
+        <div class="minecraft-inventory-grid" id="minecraft-inventory-grid">
+          <!-- Dinamis -->
+        </div>
+      </div>
 
       <div class="inventory-table-wrap">
         <table class="pricing-table">
@@ -536,7 +600,7 @@
             </tr>
           </thead>
           <tbody id="inventory-tbody">
-            <tr><td colspan="4" class="table-loading">Bot sedang offline atau tas kosong.</td></tr>
+            <tr><td colspan="4" class="table-loading">MCMiner sedang offline atau tas kosong.</td></tr>
           </tbody>
         </table>
       </div>
@@ -547,9 +611,12 @@
   <section class="section" id="section-pricing">
     <div class="glass-card">
       <div class="card-title-row">
-        <h2 class="card-title">💰 Daftar Harga Item</h2>
+        <h2 class="card-title">
+          <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+          Daftar Harga Item
+        </h2>
         <div class="pricing-filters">
-          <select id="pricing-filter-type" onchange="App.filterPricing()" class="select-input">
+          <select id="pricing-filter-type" onchange="App.filterPricing()" class="select-input select-sm">
             <option value="ALL">Semua Tipe</option>
             <option value="COMMODITY">COMMODITY</option>
             <option value="KEEP">KEEP</option>
@@ -558,7 +625,7 @@
           <input type="text" id="pricing-search" placeholder="Cari item..." class="search-input" oninput="App.filterPricing()" />
         </div>
       </div>
-      <p class="card-desc">Edit harga jual dan tipe penyimpanan item. <strong>COMMODITY</strong> = dijual, <strong>KEEP</strong> = disimpan, <strong>RARE</strong> = disimpan & prioritas.</p>
+      <p class="card-desc">Edit harga jual dan tipe penyimpanan item. <strong>COMMODITY</strong> = dijual, <strong>KEEP</strong> = disimpan, <strong>RARE</strong> = disimpan &amp; prioritas.</p>
 
       <div class="pricing-table-wrap">
         <table class="pricing-table" id="pricing-table">
@@ -577,8 +644,14 @@
       </div>
 
       <div class="form-actions">
-        <button class="btn btn-primary" onclick="App.savePricing()">💾 Simpan Harga</button>
-        <button class="btn btn-ghost" onclick="App.addPricingItem()">+ Tambah Item</button>
+        <button class="btn btn-primary" onclick="App.savePricing()">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          Simpan Harga
+        </button>
+        <button class="btn btn-ghost" onclick="App.addPricingItem()">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Tambah Item
+        </button>
       </div>
     </div>
   </section>
@@ -587,7 +660,10 @@
   <section class="section" id="section-logs">
     <div class="glass-card logs-card">
       <div class="card-title-row">
-        <h2 class="card-title">📋 Live Logs</h2>
+        <h2 class="card-title">
+          <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          Live Logs
+        </h2>
         <div class="log-controls">
           <select id="log-filter" onchange="App.filterLogs()" class="select-input select-sm">
             <option value="ALL">Semua</option>
@@ -599,8 +675,14 @@
             <option value="Island">Island</option>
             <option value="Auto-Smelt">Auto-Smelt</option>
           </select>
-          <button class="btn btn-ghost btn-sm" onclick="App.clearLogs()">🗑 Clear</button>
-          <button class="btn btn-ghost btn-sm" id="btn-autoscroll" onclick="App.toggleAutoscroll()">⬇ Auto-scroll: ON</button>
+          <button class="btn btn-ghost btn-sm" onclick="App.clearLogs()">
+            <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            Clear
+          </button>
+          <button class="btn btn-ghost btn-sm" id="btn-autoscroll" onclick="App.toggleAutoscroll()">
+            <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 13 12 18 17 13"/><polyline points="7 6 12 11 17 6"/></svg>
+            Auto-scroll: ON
+          </button>
         </div>
       </div>
       <div class="log-terminal" id="log-terminal">
@@ -614,7 +696,6 @@
 <!-- ════════════════════ TOAST ════════════════════ -->
 <div class="toast-container" id="toast-container"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="app.js?v=1.1.0"></script>
+<script src="app.js?v=2.0.0"></script>
 </body>
 </html>

@@ -59,7 +59,7 @@ app.get('/api/status', (req, res) => {
 
 // ── API: Bot Control ──────────────────────────────────────────────────────────
 app.post('/api/start', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const username = req.body.username || req.query.username;
   try {
     await _botController.start(username);
@@ -70,7 +70,7 @@ app.post('/api/start', async (req, res) => {
 });
 
 app.post('/api/stop', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const username = req.body.username || req.query.username;
   try {
     await _botController.stop(username);
@@ -81,7 +81,7 @@ app.post('/api/stop', async (req, res) => {
 });
 
 app.post('/api/restart', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const username = req.body.username || req.query.username;
   try {
     await _botController.restart(username);
@@ -92,7 +92,7 @@ app.post('/api/restart', async (req, res) => {
 });
 
 app.post('/api/inventory/drop', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const { username, slot } = req.body;
   if (slot === undefined || isNaN(slot)) {
     return res.status(400).json({ error: 'Invalid or missing slot index' });
@@ -105,7 +105,7 @@ app.post('/api/inventory/drop', async (req, res) => {
       await _botController.dropItem(username, parseInt(slot, 10));
       res.json({ ok: true });
     } else {
-      res.status(501).json({ error: 'Drop command not supported by bot' });
+      res.status(501).json({ error: 'Drop command not supported by MCMiner' });
     }
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -113,7 +113,7 @@ app.post('/api/inventory/drop', async (req, res) => {
 });
 
 app.get('/api/detect-coordinates', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const username = req.query.username || req.body.username;
   if (!username) {
     return res.status(400).json({ error: 'Missing username parameter' });
@@ -123,7 +123,7 @@ app.get('/api/detect-coordinates', async (req, res) => {
       const coords = await _botController.detectCoordinates(username);
       res.json(coords);
     } else {
-      res.status(501).json({ error: 'Coordinate detection not supported by bot' });
+      res.status(501).json({ error: 'Coordinate detection not supported by MCMiner' });
     }
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -131,7 +131,7 @@ app.get('/api/detect-coordinates', async (req, res) => {
 });
 
 app.post('/api/chat', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const { username, message } = req.body;
   if (!message) return res.status(400).json({ error: 'Missing message content' });
   if (!username) return res.status(400).json({ error: 'Missing username' });
@@ -148,7 +148,7 @@ app.post('/api/chat', async (req, res) => {
 });
 
 app.post('/api/action/warp', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const username = req.body.username || req.query.username;
   if (!username) return res.status(400).json({ error: 'Missing username parameter' });
   try {
@@ -165,7 +165,7 @@ app.post('/api/action/warp', async (req, res) => {
 
 // ── API: Floor Placer Control ──────────────────────────────────────────────────
 app.post('/api/floor/start', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const username = req.body.username || req.query.username;
   if (!username) return res.status(400).json({ error: 'Missing username parameter' });
   try {
@@ -181,7 +181,7 @@ app.post('/api/floor/start', async (req, res) => {
 });
 
 app.post('/api/floor/stop', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const username = req.body.username || req.query.username;
   if (!username) return res.status(400).json({ error: 'Missing username parameter' });
   try {
@@ -197,7 +197,7 @@ app.post('/api/floor/stop', async (req, res) => {
 });
 
 app.post('/api/floor/configure', async (req, res) => {
-  if (!_botController) return res.status(503).json({ error: 'Bot controller not initialized' });
+  if (!_botController) return res.status(503).json({ error: 'MCMiner controller not initialized' });
   const { username, settings } = req.body;
   if (!username) return res.status(400).json({ error: 'Missing username parameter' });
   if (!settings) return res.status(400).json({ error: 'Missing settings parameter' });
@@ -282,8 +282,8 @@ app.get(/.*/, (req, res) => {
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
 function start(port = process.env.PORT || 3000) {
-  app.listen(port, () => {
-    console.log(`[Web] Dashboard running at http://localhost:${port}`);
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`[Web] Dashboard running on port ${port}`);
   });
 }
 

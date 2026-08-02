@@ -36,6 +36,10 @@ class InventoryManager {
     // Always attempt auto-equipping armor
     await this.autoEquipArmor();
 
+    if (this.config.strategy.autoManageInventory === false) {
+      return;
+    }
+
     if (this.isProcessing) return;
 
     const fullness = this.getInventoryFullness();
@@ -43,6 +47,11 @@ class InventoryManager {
 
     if (fullness >= this.thresholdPercent) {
       const now = Date.now();
+      // Enforce a hard 15-second minimum cooldown between processing to prevent infinite loops when completely full
+      if (this.lastProcessTime && (now - this.lastProcessTime < 15000)) {
+        return;
+      }
+
       const canFreeSlots = (this.config.chest && this.config.chest.enabled) || (this.config.strategy.autoSell !== false);
       const hasEmptySlot = this.bot.inventory.items().length < 36;
       if (this.lastProcessTime && (now - this.lastProcessTime < 45000) && (hasEmptySlot || !canFreeSlots)) {

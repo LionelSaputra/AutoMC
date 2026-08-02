@@ -63,10 +63,10 @@ const App = {
     // Update header title
     const titleMap = {
       overview: 'Overview',
-      bots: 'Kelola Bot (Multi-Bot)',
-      features: 'Fitur Bot',
+      bots: 'Kelola MCMiner (Multi-Miner)',
+      features: 'Fitur MCMiner',
       inventory: 'Isi Tas (Inventory)',
-      config: 'Konfigurasi Bot',
+      config: 'Konfigurasi MCMiner',
       pricing: 'Harga Item',
       logs: 'Live Logs'
     };
@@ -103,22 +103,27 @@ const App = {
 
   // ─── BOT API CALLS ─────────────────────────────────────────────────────────
   async startBot() {
-    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    if (!this.selectedBotUsername) return this.showToast('Pilih MCMiner terlebih dahulu', 'error');
     await this.controlBotAction(this.selectedBotUsername, 'start');
   },
 
   async stopBot() {
-    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    if (!this.selectedBotUsername) return this.showToast('Pilih MCMiner terlebih dahulu', 'error');
     await this.controlBotAction(this.selectedBotUsername, 'stop');
   },
 
   async restartBot() {
-    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    if (!this.selectedBotUsername) return this.showToast('Pilih MCMiner terlebih dahulu', 'error');
     await this.controlBotAction(this.selectedBotUsername, 'restart');
   },
 
   async controlBotAction(username, action) {
-    this.updateLastAction(`${action.toUpperCase()} bot ${username}...`);
+    this.updateLastAction(`${action.toUpperCase()} MCMiner ${username}...`);
+    const btn = document.getElementById(`btn-${action}`);
+    if (btn) {
+      btn.classList.add('btn-loading');
+      btn.disabled = true;
+    }
     try {
       const res = await fetch(`/api/${action}`, {
         method: 'POST',
@@ -127,12 +132,17 @@ const App = {
       });
       const data = await res.json();
       if (data.ok) {
-        this.showToast(`Bot ${username} berhasil di-${action}`, 'success');
+        this.showToast(`MCMiner ${username} berhasil di-${action}`, 'success');
       } else {
-        this.showToast(`Gagal ${action} bot: ${data.error}`, 'error');
+        this.showToast(`Gagal ${action} MCMiner: ${data.error}`, 'error');
       }
     } catch (e) {
       this.showToast('Koneksi backend error', 'error');
+    } finally {
+      if (btn) {
+        btn.classList.remove('btn-loading');
+        btn.disabled = false;
+      }
     }
   },
 
@@ -141,9 +151,11 @@ const App = {
   },
 
   async toggleFloorPlacer(checked) {
-    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    if (!this.selectedBotUsername) return this.showToast('Pilih MCMiner terlebih dahulu', 'error');
     const endpoint = checked ? '/api/floor/start' : '/api/floor/stop';
-    this.updateLastAction(`${checked ? 'START' : 'STOP'} floor placer for bot ${this.selectedBotUsername}...`);
+    this.updateLastAction(`${checked ? 'START' : 'STOP'} floor placer for MCMiner ${this.selectedBotUsername}...`);
+    const toggle = document.getElementById('floor-placer-toggle');
+    if (toggle) toggle.disabled = true;
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -160,6 +172,8 @@ const App = {
     } catch (e) {
       this.showToast('Koneksi backend error', 'error');
       document.getElementById('floor-placer-toggle').checked = !checked;
+    } finally {
+      if (toggle) toggle.disabled = false;
     }
   },
 
@@ -171,7 +185,7 @@ const App = {
   },
 
   async saveFloorSettings() {
-    if (!this.selectedBotUsername) return this.showToast('Pilih bot terlebih dahulu', 'error');
+    if (!this.selectedBotUsername) return this.showToast('Pilih MCMiner terlebih dahulu', 'error');
     const radius = parseInt(document.getElementById('floor-radius').value, 10);
     const yLevel = parseInt(document.getElementById('floor-yLevel').value, 10);
     const cx = parseInt(document.getElementById('floor-chest-x').value, 10);
@@ -228,7 +242,7 @@ const App = {
       if (data.ok) {
         this.showToast('Pengaturan floor placer berhasil disimpan', 'success');
       } else {
-        this.showToast(`Gagal menyinkronkan pengaturan ke bot aktif: ${data.error}`, 'error');
+        this.showToast(`Gagal menyinkronkan pengaturan ke MCMiner aktif: ${data.error}`, 'error');
       }
     } catch (e) {
       this.showToast('Koneksi backend error', 'error');
@@ -404,7 +418,7 @@ const App = {
 
   // ─── CHARTS & GRAPHS ───────────────────────────────────────────────────────
   initChart() {
-    const canvas = document.getElementById('performance-chart');
+    const canvas = document.getElementById('metrics-chart');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     
@@ -610,7 +624,7 @@ const App = {
       sDot.className = 'badge-dot danger';
       phVal.innerText = 'STOPPED';
       phVal.style.color = 'var(--danger)';
-      userVal.innerText = 'Bot is stopped';
+      userVal.innerText = 'MCMiner is stopped';
     }
 
     // Health UI
@@ -684,7 +698,7 @@ const App = {
       toolLabel.innerText = 'Durability Pickaxe';
       toolDurVal.innerText = '--';
       toolDurBar.style.width = '0%';
-      toolEstVal.innerText = 'Bot tidak memegang alat';
+      toolEstVal.innerText = 'MCMiner tidak memegang alat';
     }
 
     // Floor Placer UI
@@ -727,6 +741,7 @@ const App = {
       document.getElementById('floor-placer-progress-text').innerText = 'Progres: --';
       document.getElementById('floor-progress-bar').style.width = '0%';
     }
+    this.drawRadar();
   },
 
   renderOfflineStatus() {
@@ -753,7 +768,211 @@ const App = {
     document.getElementById('bot-tool-label').innerText = 'Durability Pickaxe';
     document.getElementById('bot-tool-dur').innerText = '--';
     document.getElementById('tool-dur-bar').style.width = '0%';
-    document.getElementById('bot-tool-est').innerText = 'Bot sedang offline';
+    document.getElementById('bot-tool-est').innerText = 'MCMiner sedang offline';
+    this.drawRadar();
+  },
+
+  drawRadar() {
+    const canvas = document.getElementById('radar-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+
+    // Clear canvas
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+
+    // Draw grid lines
+    ctx.strokeStyle = '#1f1f23';
+    ctx.lineWidth = 1;
+    const gridSize = 20;
+    for (let x = 0; x < w; x += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y < h; y += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    if (!this.botStatus || !this.botStatus.running) {
+      ctx.fillStyle = '#52525b';
+      ctx.font = '12px var(--font-mono)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MCMiner Offline', w / 2, h / 2);
+      return;
+    }
+
+    const ob = this.botStatus.oneblock || { x: 0, y: 60, z: 0 };
+    const botPos = this.botStatus.position || { x: 0, y: 60, z: 0 };
+    const chest = this.botStatus.chest || { x: 0, y: 0, z: 0 };
+    const stand = this.botStatus.standCoords || { x: 0, y: 0, z: 0 };
+
+    const scale = 14;
+    const cx = w / 2;
+    const cy = h / 2;
+
+    const toCanvasCoords = (x, z) => {
+      const rx = x - ob.x;
+      const rz = z - ob.z;
+      return {
+        x: cx + rx * scale,
+        y: cy + rz * scale
+      };
+    };
+
+    // Draw floor placer bounds if active
+    if (this.botStatus.floorPlacer) {
+      const fp = this.botStatus.floorPlacer;
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      
+      if (fp.useCustomBounds && fp.bounds) {
+        const min = toCanvasCoords(fp.bounds.minX, fp.bounds.minZ);
+        const max = toCanvasCoords(fp.bounds.maxX, fp.bounds.maxZ);
+        ctx.strokeRect(min.x, min.y, max.x - min.x, max.y - min.y);
+      } else if (fp.radius) {
+        const radius = fp.radius;
+        const min = toCanvasCoords(ob.x - radius, ob.z - radius);
+        const max = toCanvasCoords(ob.x + radius, ob.z + radius);
+        ctx.strokeRect(min.x, min.y, max.x - min.x, max.y - min.y);
+      }
+      ctx.setLineDash([]);
+    }
+
+    // 0. Draw Nearby Blocks (Cobble, Water, Lava, Ores, etc.)
+    if (this.botStatus.nearbyBlocks && Array.isArray(this.botStatus.nearbyBlocks)) {
+      this.botStatus.nearbyBlocks.forEach(block => {
+        const coords = toCanvasCoords(block.x, block.z);
+        if (block.x === ob.x && block.z === ob.z) return;
+        if (chest && block.x === chest.x && block.z === chest.z) return;
+
+        let color = '#3f3f46';
+        if (block.name.includes('water')) {
+          color = '#1d4ed8';
+        } else if (block.name.includes('lava')) {
+          color = '#ea580c';
+        } else if (block.name.includes('cobblestone') || block.name === 'stone') {
+          color = '#52525b';
+        } else if (block.name.includes('diamond_ore')) {
+          color = '#0ea5e9';
+        } else if (block.name.includes('emerald_ore')) {
+          color = '#10b981';
+        } else if (block.name.includes('gold_ore')) {
+          color = '#eab308';
+        } else if (block.name.includes('iron_ore')) {
+          color = '#d4d4d8';
+        } else if (block.name.includes('coal_ore')) {
+          color = '#18181b';
+        } else if (block.name.includes('chest') || block.name.includes('barrel')) {
+          color = '#7c2d12';
+        } else if (block.name.includes('grass') || block.name.includes('dirt')) {
+          color = '#065f46';
+        }
+
+        ctx.fillStyle = color;
+        ctx.fillRect(coords.x - 6, coords.y - 6, 12, 12);
+        ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+        ctx.lineWidth = 0.5;
+        ctx.strokeRect(coords.x - 6, coords.y - 6, 12, 12);
+      });
+    }
+
+    // 1. Draw OneBlock (Green square)
+    const obCoords = toCanvasCoords(ob.x, ob.z);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(obCoords.x - 6, obCoords.y - 6, 12, 12);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(obCoords.x - 6, obCoords.y - 6, 12, 12);
+
+    // 2. Draw Standing position (Blue square)
+    if (stand && stand.x !== undefined && stand.x !== 0) {
+      const stCoords = toCanvasCoords(stand.x, stand.z);
+      ctx.fillStyle = '#0ea5e9';
+      ctx.fillRect(stCoords.x - 5, stCoords.y - 5, 10, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '8px var(--font-mono)';
+      ctx.textAlign = 'center';
+      ctx.fillText('S', stCoords.x, stCoords.y - 8);
+    }
+
+    // 2.5 Draw Cobble Generator Coords (Gray squares)
+    const drawCobbleGen = (c) => {
+      if (c && c.x !== undefined && c.x !== 0) {
+        const cCoords = toCanvasCoords(c.x, c.z);
+        ctx.fillStyle = '#71717a'; // gray
+        ctx.fillRect(cCoords.x - 5, cCoords.y - 5, 10, 10);
+        ctx.strokeStyle = '#a1a1aa';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cCoords.x - 5, cCoords.y - 5, 10, 10);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '8px var(--font-mono)';
+        ctx.textAlign = 'center';
+        ctx.fillText('G', cCoords.x, cCoords.y - 8);
+      }
+    };
+
+    const cobgen = this.botStatus.cobbleGenCoords;
+    if (cobgen) {
+      if (Array.isArray(cobgen)) {
+        cobgen.forEach(c => drawCobbleGen(c));
+      } else {
+        drawCobbleGen(cobgen);
+      }
+    }
+
+    // 3. Draw Chest (Brown square)
+    if (chest && chest.x !== undefined && chest.x !== 0) {
+      const chCoords = toCanvasCoords(chest.x, chest.z);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(chCoords.x - 6, chCoords.y - 6, 12, 12);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(chCoords.x - 6, chCoords.y - 6, 12, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '8px var(--font-mono)';
+      ctx.textAlign = 'center';
+      ctx.fillText('C', chCoords.x, chCoords.y - 8);
+    }
+
+    // 4. Draw Bot Position (Red Circle + label)
+    if (this.botStatus.position) {
+      const botCoords = toCanvasCoords(botPos.x, botPos.z);
+      ctx.beginPath();
+      ctx.arc(botCoords.x, botCoords.y, 6, 0, 2 * Math.PI);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fafafa';
+      ctx.font = '10px var(--font-mono)';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Bot: ${botPos.x}, ${botPos.z}`, 10, h - 12);
+    }
+
+    // Legend
+    ctx.fillStyle = '#fafafa';
+    ctx.font = '9px var(--font-mono)';
+    ctx.textAlign = 'left';
+    ctx.fillText('■ OneBlock', 10, 15);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillText('■ Stand Spot', 10, 27);
+    ctx.fillStyle = '#b45309';
+    ctx.fillText('■ Chest', 10, 39);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillText('● Player', 10, 51);
+    ctx.fillStyle = '#71717a';
+    ctx.fillText('■ Cobble Gen', 10, 63);
   },
 
   renderBotsList() {
@@ -781,7 +1000,7 @@ const App = {
     }
 
     if (botConfigs.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">Tidak ada bot yang dikonfigurasi.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">Tidak ada MCMiner yang dikonfigurasi.</td></tr>`;
       return;
     }
 
@@ -804,7 +1023,7 @@ const App = {
         : `<button class="btn btn-ghost btn-sm" onclick="App.controlBotAction('${botCfg.username}', 'start')" style="padding: 2px 6px; font-size: 0.75rem; border-color: var(--accent); color: var(--accent);">Start</button>`;
 
       const editAction = botCfg.isFallback 
-        ? `<span style="color: var(--text-secondary); font-size: 0.8rem;">Bot Global</span>`
+        ? `<span style="color: var(--text-secondary); font-size: 0.8rem;">MCMiner Global</span>`
         : `<button class="btn btn-ghost btn-sm" onclick="App.editBotForm(${botCfg.origIndex})" style="padding: 2px 6px; font-size: 0.75rem;">Edit</button>
            <button class="btn btn-ghost btn-sm" onclick="App.deleteBot(${botCfg.origIndex})" style="padding: 2px 6px; font-size: 0.75rem; border-color: var(--danger); color: var(--danger);">Hapus</button>`;
 
@@ -846,7 +1065,7 @@ const App = {
     document.getElementById('bot-form-stand-z').value = '';
     document.getElementById('bot-form-cobgen-list').value = '';
 
-    document.getElementById('bot-form-title').innerText = '👤 Tambah Bot Baru';
+    document.getElementById('bot-form-title').innerText = '👤 Tambah MCMiner Baru';
     document.getElementById('bot-form-card').style.display = 'block';
   },
 
@@ -891,7 +1110,7 @@ const App = {
     }
     document.getElementById('bot-form-cobgen-list').value = cobgenStr;
 
-    document.getElementById('bot-form-title').innerText = `👤 Edit Bot: ${botCfg.username}`;
+    document.getElementById('bot-form-title').innerText = `👤 Edit MCMiner: ${botCfg.username}`;
     document.getElementById('bot-form-card').style.display = 'block';
   },
 
@@ -919,7 +1138,7 @@ const App = {
     
     const cobgenStr = document.getElementById('bot-form-cobgen-list').value.trim();
 
-    if (!username) return this.showToast('Username bot wajib diisi', 'error');
+    if (!username) return this.showToast('Username MCMiner wajib diisi', 'error');
 
     if (!this.config.bots) this.config.bots = [];
 
@@ -989,10 +1208,10 @@ const App = {
 
     if (idx === -1) {
       this.config.bots.push(newBot);
-      this.showToast('Bot berhasil ditambahkan', 'success');
+      this.showToast('MCMiner berhasil ditambahkan', 'success');
     } else {
       this.config.bots[idx] = newBot;
-      this.showToast('Bot berhasil diperbarui', 'success');
+      this.showToast('MCMiner berhasil diperbarui', 'success');
     }
 
     await this.postConfig();
@@ -1003,9 +1222,9 @@ const App = {
   async deleteBot(index) {
     if (!this.config || !this.config.bots || !this.config.bots[index]) return;
     const username = this.config.bots[index].username;
-    if (confirm(`Apakah Anda yakin ingin menghapus bot ${username}?`)) {
+    if (confirm(`Apakah Anda yakin ingin menghapus MCMiner ${username}?`)) {
       this.config.bots.splice(index, 1);
-      this.showToast(`Bot ${username} dihapus dari config`, 'success');
+      this.showToast(`MCMiner ${username} dihapus dari config`, 'success');
       await this.postConfig();
       this.renderBotsList();
     }
@@ -1309,8 +1528,13 @@ const App = {
   },
 
   async autoDetectCoordinates() {
-    if (!this.selectedBotUsername) return this.showToast('Pilih bot aktif terlebih dahulu', 'error');
-    this.showToast(`Mendeteksi koordinat pulau dari bot ${this.selectedBotUsername}...`, 'info');
+    if (!this.selectedBotUsername) return this.showToast('Pilih MCMiner aktif terlebih dahulu', 'error');
+    this.showToast(`Mendeteksi koordinat pulau dari MCMiner ${this.selectedBotUsername}...`, 'info');
+    const btn = document.getElementById('btn-autodetect');
+    if (btn) {
+      btn.classList.add('btn-loading');
+      btn.disabled = true;
+    }
     try {
       const res = await fetch(`/api/detect-coordinates?username=${this.selectedBotUsername}`);
       const data = await res.json();
@@ -1330,6 +1554,11 @@ const App = {
       this.showToast('Koordinat berhasil dideteksi dan dimasukkan ke form!', 'success');
     } catch (e) {
       this.showToast('Gagal mendeteksi: pastikan bot sedang online di pulau', 'error');
+    } finally {
+      if (btn) {
+        btn.classList.remove('btn-loading');
+        btn.disabled = false;
+      }
     }
   },
 
@@ -1390,6 +1619,8 @@ const App = {
       { key: 'strategy.autoEat', name: 'Auto Eat Food', desc: 'Otomatis memakan makanan di tas saat tingkat kelaparan bot turun.' },
       { key: 'strategy.autoCombat', name: 'Auto Kill Mobs (Combat)', desc: 'Menyerang dan membunuh monster agresif di sekitar bot secara otomatis.' },
       { key: 'strategy.autoSell', name: 'Auto Sell Items', desc: 'Menjual barang komoditas ke server via /sellgui saat tas penuh.' },
+      { key: 'strategy.autoReply', name: 'Auto Chat Reply', desc: 'Membalas chat mention ("bagas", "ganteng") atau PM secara otomatis.' },
+      { key: 'strategy.autoManageInventory', name: 'Auto Manage Inventory', desc: 'Otomatis membersihkan tas (menjual, membuang sampah, memindahkan ke chest) saat tas penuh.' },
       { key: 'strategy.autoCraft', name: 'Auto Crafting', desc: 'Membuat Crafting Table, Furnace, Chest, dan Tool cadangan secara otomatis.' },
       { key: 'strategy.autoPlace', name: 'Auto Placement', desc: 'Menempatkan Chest, Furnace, dan Crafting Table secara otomatis saat dibutuhkan.' },
       { key: 'strategy.autoSmelt', name: 'Auto Smelting', desc: 'Membakar raw ores (besi, emas, tembaga) menggunakan Furnace terdekat secara otomatis.' },
@@ -1428,10 +1659,9 @@ const App = {
           <div class="feature-name">${f.name}</div>
           <div class="feature-desc">${f.desc}</div>
         </div>
-        <div class="toggle-wrap">
-          <label class="toggle">
-            <input type="checkbox" id="feature-${f.key.replace('.', '-')}" ${val ? 'checked' : ''} />
-            <span class="toggle-slider"></span>
+        <div class="toggle-wrap" style="align-self: center;">
+          <label class="switch-label">
+            <input type="checkbox" class="switch-input" id="feature-${f.key.replace(/\./g, '-')}" ${val ? 'checked' : ''} />
           </label>
         </div>
       `;
@@ -1461,6 +1691,8 @@ const App = {
       { key: 'strategy.autoEat', elemId: 'feature-strategy-autoEat' },
       { key: 'strategy.autoCombat', elemId: 'feature-strategy-autoCombat' },
       { key: 'strategy.autoSell', elemId: 'feature-strategy-autoSell' },
+      { key: 'strategy.autoReply', elemId: 'feature-strategy-autoReply' },
+      { key: 'strategy.autoManageInventory', elemId: 'feature-strategy-autoManageInventory' },
       { key: 'strategy.autoCraft', elemId: 'feature-strategy-autoCraft' },
       { key: 'strategy.autoPlace', elemId: 'feature-strategy-autoPlace' },
       { key: 'strategy.autoSmelt', elemId: 'feature-strategy-autoSmelt' },
@@ -1685,26 +1917,74 @@ const App = {
 
   renderInventory() {
     const tbody = document.getElementById('inventory-tbody');
+    const gridCard = document.getElementById('inventory-grid-card');
+    const grid = document.getElementById('minecraft-inventory-grid');
     if (!tbody) return;
 
     if (!this.botStatus.running || !this.botStatus.inventory || !this.botStatus.inventory.items || this.botStatus.inventory.items.length === 0) {
       tbody.innerHTML = `<tr><td colspan="4" class="table-loading">Tas kosong atau bot offline.</td></tr>`;
+      if (gridCard) gridCard.style.display = 'none';
       return;
     }
 
+    // 1. Render Table List
     tbody.innerHTML = '';
     this.botStatus.inventory.items.forEach(item => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td style="font-family: var(--font-mono); font-weight: bold; color: var(--accent);">${item.slot}</td>
         <td style="font-weight: 600;">${item.displayName} <span style="font-size: 0.8rem; color: #888; font-family: var(--font-mono);">(${item.name})</span></td>
-        <td><span class="badge" style="background: rgba(46, 204, 113, 0.2); color: var(--accent); padding: 2px 8px; border-radius: 4px; font-weight: bold;">${item.count}</span></td>
+        <td><span class="badge" style="background: rgba(46, 204, 113, 0.15); color: var(--accent); padding: 2px 8px; border-radius: 4px; font-weight: bold;">${item.count}</span></td>
         <td>
-          <button class="btn btn-sm btn-del" onclick="App.dropItem(${item.slot})" style="background: rgba(231, 76, 60, 0.2); color: var(--danger); border: 1px solid rgba(231, 76, 60, 0.4); padding: 4px 8px; font-size: 0.85rem;" title="Buang stack item ini">🗑 Drop Stack</button>
+          <button class="btn btn-sm" onclick="App.dropItem(${item.slot})" style="background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.2); padding: 4px 8px;" title="Buang stack item ini">🗑 Drop Stack</button>
         </td>
       `;
       tbody.appendChild(tr);
     });
+
+    // 2. Render 9x4 Visual Minecraft Grid
+    if (gridCard && grid) {
+      gridCard.style.display = 'block';
+      grid.innerHTML = '';
+      
+      const itemMap = {};
+      this.botStatus.inventory.items.forEach(item => {
+        itemMap[item.slot] = item;
+      });
+      
+      for (let slot = 9; slot <= 44; slot++) {
+        const item = itemMap[slot];
+        const slotEl = document.createElement('div');
+        slotEl.className = 'inventory-slot';
+        
+        if (item) {
+          const shortName = item.displayName.substring(0, 3).toUpperCase();
+          let colorClass = '';
+          if (item.name.includes('diamond')) colorClass = 'slot-diamond';
+          else if (item.name.includes('emerald')) colorClass = 'slot-emerald';
+          else if (item.name.includes('gold')) colorClass = 'slot-gold';
+          else if (item.name.includes('iron')) colorClass = 'slot-iron';
+          else if (item.name.includes('coal')) colorClass = 'slot-coal';
+          else if (item.name.includes('pickaxe') || item.name.includes('axe') || item.name.includes('shovel')) colorClass = 'slot-pickaxe';
+          
+          slotEl.innerHTML = `
+            <div class="slot-item-text ${colorClass}">${shortName}</div>
+            <div class="slot-count">${item.count > 1 ? item.count : ''}</div>
+          `;
+          slotEl.title = `${item.displayName} (${item.name})\nSlot: ${slot}\nJumlah: ${item.count}\nKlik untuk membuang (drop)`;
+          slotEl.style.cursor = 'pointer';
+          slotEl.onclick = () => {
+            if (confirm(`Buang ${item.count}x ${item.displayName}?`)) {
+              App.dropItem(slot);
+            }
+          };
+        } else {
+          slotEl.innerHTML = '<span style="color:var(--text-muted); font-size:10px;">-</span>';
+          slotEl.title = `Slot ${slot} (Kosong)`;
+        }
+        grid.appendChild(slotEl);
+      }
+    }
   },
 
   renderOfflineInventory() {
@@ -1712,9 +1992,16 @@ const App = {
     if (tbody) {
       tbody.innerHTML = `<tr><td colspan="4" class="table-loading">Bot sedang offline.</td></tr>`;
     }
+    const gridCard = document.getElementById('inventory-grid-card');
+    if (gridCard) gridCard.style.display = 'none';
   },
 
   async refreshInventory() {
+    const btn = document.getElementById('btn-inventory-refresh');
+    if (btn) {
+      btn.classList.add('btn-loading');
+      btn.disabled = true;
+    }
     this.showToast('Menyegarkan inventori...', 'info');
     try {
       const res = await fetch('/api/status');
@@ -1726,15 +2013,20 @@ const App = {
         this.botStatus = activeBotStatus;
         this.renderStatus();
       } else {
-        this.showToast('Gagal menyegarkan status inventori: bot offline', 'error');
+        this.showToast('Gagal menyegarkan status inventori: MCMiner offline', 'error');
       }
     } catch (e) {
       this.showToast('Gagal menyegarkan status inventori', 'error');
+    } finally {
+      if (btn) {
+        btn.classList.remove('btn-loading');
+        btn.disabled = false;
+      }
     }
   },
 
   async dropItem(slot) {
-    if (!this.selectedBotUsername) return this.showToast('Pilih bot aktif', 'error');
+    if (!this.selectedBotUsername) return this.showToast('Pilih MCMiner aktif', 'error');
     this.showToast(`Membuang item di slot ${slot} untuk ${this.selectedBotUsername}...`, 'info');
     try {
       const res = await fetch('/api/inventory/drop', {
@@ -1755,7 +2047,7 @@ const App = {
   },
 
   async sendChat() {
-    if (!this.selectedBotUsername) return this.showToast('Pilih bot aktif', 'error');
+    if (!this.selectedBotUsername) return this.showToast('Pilih MCMiner aktif', 'error');
     const input = document.getElementById('chat-input');
     const msg = input.value.trim();
     if (!msg) return;
@@ -1780,7 +2072,7 @@ const App = {
   },
 
   async warpToIsland() {
-    if (!this.selectedBotUsername) return this.showToast('Pilih bot aktif', 'error');
+    if (!this.selectedBotUsername) return this.showToast('Pilih MCMiner aktif', 'error');
     this.showToast(`Mengirim perintah teleport /is untuk ${this.selectedBotUsername}...`, 'info');
     try {
       const res = await fetch('/api/action/warp', {
